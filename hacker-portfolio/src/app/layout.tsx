@@ -1,5 +1,32 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { CASE_STUDIES } from "@/data/case-studies";
+
+const BASE = "/portfolio-mohamed-habib-msahel";
+const SITE = "https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel";
+
+const CASE_STUDY_LINKS = CASE_STUDIES.map((c) => ({ slug: c.slug, title: c.title }));
+
+const PERSON_JSONLD = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: "Mohamed Habib Msahel",
+  url: `${SITE}/`,
+  jobTitle: "Mobile Engineer",
+  description:
+    "Mobile engineer specialising in Flutter and Dart, with the Node.js APIs behind the apps.",
+  worksFor: { "@type": "Organization", name: "Microzed Tunisie" },
+  alumniOf: {
+    "@type": "CollegeOrUniversity",
+    name: "ESPRIT — Ecole Superieure Privee d'Ingenierie et de Technologies",
+  },
+  address: { "@type": "PostalAddress", addressLocality: "Tunis", addressCountry: "TN" },
+  knowsAbout: ["Flutter", "Dart", "Node.js", "Express", "MySQL", "Firebase", "iOS", "Android"],
+  sameAs: [
+    "https://github.com/mohamedhabibmsahel",
+    "https://www.linkedin.com/in/mohamed-habib-msahel/",
+  ],
+};
 
 // Required for relative image paths below to resolve to absolute URLs.
 // Without it Next falls back to http://localhost:3000 and every social
@@ -59,7 +86,45 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning>
+        {/* Identity in machine-readable form. The terminal is client-rendered,
+            so without this a crawler has nothing to tie this page to a person —
+            which is most of what matters when someone searches the name. */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(PERSON_JSONLD) }}
+        />
+        {children}
+        {/* Real content for anyone — human or crawler — without JavaScript.
+            Not hidden from users with JS: noscript only renders when it is the
+            truth, so this is a fallback rather than a second, cloaked page. */}
+        <noscript>
+          <div style={{ maxWidth: 720, margin: '0 auto', padding: 24, fontFamily: 'Inter, system-ui, sans-serif', color: '#c9c0ad', background: '#2b2622', minHeight: '100vh' }}>
+            <h1 style={{ color: '#f7f5f0' }}>Mohamed Habib Msahel</h1>
+            <p>
+              Mobile Engineer — Flutter &amp; Dart, Node.js APIs. Head of the mobile
+              department at Microzed Tunisie, in Tunis.
+            </p>
+            <p>
+              Five Flutter applications and four Node.js backends for the Le Bosphore
+              group, four of them published on the App Store.
+            </p>
+            <h2 style={{ color: '#f7f5f0' }}>Case studies</h2>
+            <ul>
+              {CASE_STUDY_LINKS.map((c) => (
+                <li key={c.slug}>
+                  <a style={{ color: '#00ff00' }} href={`${BASE}/projects/${c.slug}/`}>{c.title}</a>
+                </li>
+              ))}
+            </ul>
+            <p>
+              <a style={{ color: '#00ff00' }} href={`${BASE}/projects/`}>All projects</a>
+              {' · '}
+              <a style={{ color: '#00ff00' }} href="mailto:msahel.medhabib@gmail.com">msahel.medhabib@gmail.com</a>
+            </p>
+          </div>
+        </noscript>
+      </body>
     </html>
   );
 }

@@ -1,9 +1,16 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import Link from 'next/link';
 import { PROJECTS, SKILLS } from '@/data/portfolio';
+import { CASE_STUDIES } from '@/data/case-studies';
 import { type Lang, I18N } from '@/data/i18n';
 import { Sound } from './SoundEngine';
+
+/** Which projects have a long-form write-up at /projects/<slug>. */
+const CASE_STUDY_SLUG: Record<string, string> = Object.fromEntries(
+  CASE_STUDIES.map((c) => [c.projectId, c.slug]),
+);
 
 interface ProjectsPanelProps {
   lang: Lang;
@@ -133,7 +140,16 @@ export default function ProjectsPanel({ lang, classifiedUnlocked }: ProjectsPane
 
               {/* Links */}
               {!isLocked && (
-                <div style={{ display: 'flex', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  {CASE_STUDY_SLUG[p.id] && (
+                    <Link
+                      href={`/projects/${CASE_STUDY_SLUG[p.id]}`}
+                      onClick={() => Sound.click()}
+                      style={{ color: 'var(--green)', fontSize: 11 }}
+                    >
+                      ⬡ Case study →
+                    </Link>
+                  )}
                   {p.github && p.github !== '#' && (
                     <a
                       href={p.github}
