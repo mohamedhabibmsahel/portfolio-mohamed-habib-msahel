@@ -55,16 +55,30 @@ function ScrollCamera() {
 }
 
 // ── FLOATING STARS ──
+/** Deterministic PRNG so star positions stay pure and stable across renders. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 function Starfield() {
   const ref = useRef<THREE.Points>(null);
   const count = 3000;
 
   const positions = useMemo(() => {
+    // Seeded rather than Math.random(): generating during render has to be pure,
+    // and a fixed seed keeps the starfield identical across renders.
+    const rand = mulberry32(0x5eed);
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 100;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * 100;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 150; // Deep Z spread
+      pos[i * 3] = (rand() - 0.5) * 100;
+      pos[i * 3 + 1] = (rand() - 0.5) * 100;
+      pos[i * 3 + 2] = (rand() - 0.5) * 150; // Deep Z spread
     }
     return pos;
   }, [count]);

@@ -321,7 +321,7 @@ export default function RecruiterMode({ lang, onLangChange, onSwitchBack, classi
                 boxShadow: '0 0 30px rgba(99,102,241,0.3)'
               }}>
                 <img
-                  src="/portfolio-mohamed-habib-msahel/assets/avatar_hacker.png"
+                  src="/portfolio-mohamed-habib-msahel/assets/avatar_hacker.jpg"
                   alt="Habib Hacker Avatar"
                   style={{
                     width: '100%', height: '100%', objectFit: 'cover',

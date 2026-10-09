@@ -10,9 +10,10 @@ export default function StatusBar({ mode }: StatusBarProps) {
   const [packets, setPackets] = useState(0);
   const [uptime, setUptime] = useState(0);
   const [netActivity, setNetActivity] = useState<string[]>([]);
-  const startTime = useRef(Date.now());
+  const startTime = useRef(0);
 
   useEffect(() => {
+    startTime.current = Date.now();
     const tick = () => {
       const now = new Date();
       const tunisiaTime = now.toLocaleTimeString('en-GB', { timeZone: 'Africa/Tunis', hour12: false });

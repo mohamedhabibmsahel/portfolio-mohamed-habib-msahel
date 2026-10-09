@@ -4,8 +4,13 @@ import { useEffect, useRef, useCallback } from 'react';
 let _ctx: AudioContext | null = null;
 let _enabled = false;
 
+type LegacyAudioWindow = Window & { webkitAudioContext?: typeof AudioContext };
+
 function getCtx(): AudioContext {
-  if (!_ctx) _ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+  if (!_ctx) {
+    const Ctor = window.AudioContext || (window as LegacyAudioWindow).webkitAudioContext;
+    _ctx = new Ctor();
+  }
   return _ctx;
 }
 

@@ -27,13 +27,26 @@ export default function Home() {
   const [toastVisible, setToastVisible] = useState(false);
   const [isGlitching, setIsGlitching] = useState(false);
 
-  // Persist lang
+  // Persist lang.
+  // localStorage can't be read while rendering: this page is statically exported,
+  // so the prerendered HTML has no access to it and seeding state from it directly
+  // would desync hydration. Reading after mount and correcting is the supported
+  // pattern, which is exactly what the rule below flags — hence the scoped opt-out.
   useEffect(() => {
     const saved = localStorage.getItem('habibLang') as Lang | null;
     if (saved && ['en', 'fr', 'ar'].includes(saved)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLang(saved);
     }
   }, []);
+
+  // Keep the document in sync with the chosen language. Without this, Arabic
+  // renders inside <html lang="en" dir="ltr">: screen readers announce it with an
+  // English voice and the document-level direction stays wrong.
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }, [lang]);
 
   const handleLangChange = useCallback((l: Lang) => {
     setLang(l);
@@ -196,7 +209,7 @@ export default function Home() {
                   width: 36, height: 36, borderRadius: '50%', overflow: 'hidden',
                   border: '2px solid var(--green)', boxShadow: '0 0 10px rgba(0,255,0,0.3)',
                 }}>
-                  <img src="/portfolio-mohamed-habib-msahel/assets/avatar_hacker.png" alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img src="/portfolio-mohamed-habib-msahel/assets/avatar_hacker.jpg" alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
                 <span style={{
                   color: 'var(--green)', fontSize: 15, fontWeight: 800,

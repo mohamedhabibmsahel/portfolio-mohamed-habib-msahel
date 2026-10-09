@@ -18,15 +18,13 @@ const WORD_LENGTH = 5;
 type Status = 'correct' | 'present' | 'absent' | 'empty';
 
 export default function WordleGame({ lang, onWin, onLose, onBack }: WordleGameProps) {
-  const [secret, setSecret] = useState('');
+  // Picked once on mount. MiniGame loads this with ssr:false, so there is no
+  // server render to desync from and a lazy initialiser is safe here.
+  const [secret] = useState(() => WORDS[Math.floor(Math.random() * WORDS.length)]);
   const [guesses, setGuesses] = useState<string[]>([]);
   const [currentGuess, setCurrentGuess] = useState('');
   const [isGameOver, setIsGameOver] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
-
-  useEffect(() => {
-    setSecret(WORDS[Math.floor(Math.random() * WORDS.length)]);
-  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);

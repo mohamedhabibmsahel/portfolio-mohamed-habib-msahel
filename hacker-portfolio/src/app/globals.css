@@ -857,3 +857,16 @@ a:hover { color: var(--white); text-shadow: 0 0 8px var(--cyan); }
     gap: 12px !important;
   }
 }
+
+/* ── Keyboard focus ──
+   There was no focus style at all, so anyone navigating by keyboard had no way
+   to tell where they were. :focus-visible keeps it off for mouse clicks. */
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.recruiter-mode :focus-visible,
+[data-mode='recruiter'] :focus-visible {
+  outline-color: #6366f1;
+}

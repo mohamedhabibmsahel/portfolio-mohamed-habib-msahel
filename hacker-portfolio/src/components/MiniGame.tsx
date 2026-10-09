@@ -149,7 +149,7 @@ export default function MiniGame({ lang, onClose, onWin }: MiniGameProps) {
                 🔐 {d.game_title}
               </div>
               <div style={{ color: 'var(--dim)', fontSize: 11, marginTop: 2 }}>
-                // MAINFRAME SECURITY PROTOCOL v3.1
+                {'// MAINFRAME SECURITY PROTOCOL v3.1'}
               </div>
             </div>
             <button
