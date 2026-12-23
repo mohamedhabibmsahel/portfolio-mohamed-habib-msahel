@@ -125,7 +125,7 @@ export default async function CaseStudyPage({
 
           <footer className="cs-foot">
             <Link href="/projects">← All projects</Link> &nbsp;·&nbsp;{' '}
-            <Link href="/">Terminal</Link> &nbsp;·&nbsp;{' '}
+            <Link href="/">Home</Link> &nbsp;·&nbsp; Have a similar project?{' '}
             <a href="mailto:msahel.medhabib@gmail.com">msahel.medhabib@gmail.com</a>
           </footer>
         </main>

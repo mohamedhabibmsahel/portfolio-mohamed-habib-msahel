@@ -108,13 +108,13 @@ export const CASE_STUDIES: CaseStudy[] = [
     projectId: 'bosphore_dispatching',
     title: 'Bosphore Dispatching',
     tagline: 'Warehouse and delivery dispatch that keeps working when the signal does not.',
-    period: 'Jan 2026 – Sep 2026',
+    period: 'Jan 2026 – Dec 2026',
     role: 'Mobile engineer — Flutter app and Node.js API',
     facts: [
       { label: 'Screens', value: '32' },
       { label: 'Dart files', value: '185' },
       { label: 'API endpoints', value: '78' },
-      { label: 'App Store', value: 'v1.0.3' },
+      { label: 'App Store', value: 'v2.3.0' },
     ],
     context:
       'Dispatch covers the stretch between a warehouse shelf and a customer door: what was picked, who is carrying it, where they are, and whether it arrived. Warehouse staff and drivers use the same app from opposite ends of that journey.',
@@ -146,13 +146,13 @@ export const CASE_STUDIES: CaseStudy[] = [
     projectId: 'bosphore_rh',
     title: 'Le Bosphore RH',
     tagline: 'The group’s HR platform — attendance, staff records and documents, on mobile.',
-    period: 'Jun 2026 – Oct 2026',
+    period: 'Jun 2026 – Nov 2026',
     role: 'Mobile engineer — Flutter app and Node.js API',
     facts: [
       { label: 'Screens', value: '44' },
       { label: 'Dart files', value: '206' },
       { label: 'API endpoints', value: '297' },
-      { label: 'App Store', value: 'v1.1.0' },
+      { label: 'App Store', value: 'v1.7.1' },
     ],
     context:
       'HR work is wide rather than deep: staff records, attendance, leave, documents, and the approvals threaded between them. At 44 screens this is the largest of the group’s apps by surface area.',

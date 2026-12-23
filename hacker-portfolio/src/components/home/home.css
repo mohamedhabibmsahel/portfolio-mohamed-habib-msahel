@@ -1,0 +1,52 @@
+/* Home page. Tokens and buttons come from app/projects/projects.css. */
+.home .cs-shell { max-width: 960px; }
+.home .cs-top { margin-bottom: 64px; }
+.home section { scroll-margin-top: 24px; }
+.home h2 { font-size: 32px; line-height: 40px; letter-spacing: -0.8px; margin: 88px 0 12px; }
+.home h3 { font-size: 18px; color: var(--cs-ink); margin: 0 0 4px; }
+
+.home-name { color: var(--cs-ink); font-size: 15px; font-weight: 500; }
+.home-nav { display: flex; gap: 8px 24px; flex-wrap: wrap; }
+
+.home-hero { display: grid; grid-template-columns: 1fr 220px; gap: 56px; align-items: center; }
+.home-photo { width: 220px; height: 220px; border-radius: 6px; object-fit: cover; display: block; }
+.home .home-status { color: var(--cs-accent); font-size: 15px; line-height: 20px; margin: 0 0 16px; }
+
+.home-facts {
+  list-style: none; padding: 20px 0; margin: 56px 0 0;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
+  border-top: 1px solid var(--cs-hairline); border-bottom: 1px solid var(--cs-hairline);
+  font-size: 15px; line-height: 22px;
+}
+.home-facts b { display: block; font-size: 32px; line-height: 40px; font-weight: 500; color: var(--cs-ink); }
+
+.home-work { list-style: none; padding: 0; margin: 32px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 40px 48px; }
+.home-work li { display: grid; grid-template-columns: 64px 1fr; gap: 20px; align-items: start; }
+.home-work img, .home-noicon { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; background: #fff; }
+.home-noicon {
+  display: grid; place-items: center; background: var(--cs-canvas-soft);
+  border: 1px solid var(--cs-hairline); font-family: var(--cs-mono); font-size: 14px; color: var(--cs-ink);
+}
+.home .home-work p, .home .home-background p { font-size: 15px; line-height: 23px; margin: 0 0 10px; }
+.home-links { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; line-height: 22px; }
+
+.home-services { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 48px; margin: 32px 0 0; }
+.home-services dt { color: var(--cs-ink); font-size: 18px; font-weight: 500; margin: 0 0 6px; }
+.home-services dd { margin: 0; font-size: 15px; line-height: 23px; }
+
+.home-background { list-style: none; padding: 0; margin: 32px 0 0; display: grid; gap: 24px; }
+.home-background li { display: grid; grid-template-columns: 160px 1fr; gap: 4px 24px; }
+.home-background span { color: var(--cs-mute); font-size: 14px; line-height: 24px; }
+
+.home .home-email { margin: 20px 0 0; }
+.home-foot { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+
+@media (max-width: 720px) {
+  .home .cs-top { margin-bottom: 40px; }
+  .home h2 { font-size: 26px; line-height: 34px; margin-top: 64px; }
+  .home-hero { grid-template-columns: 1fr; gap: 24px; }
+  .home-photo { width: 120px; height: 120px; order: -1; }
+  .home-facts, .home-work, .home-services, .home-background li { grid-template-columns: 1fr; }
+  .home-facts { gap: 16px; margin-top: 40px; }
+  .home-work li { grid-template-columns: 64px 1fr; }
+}

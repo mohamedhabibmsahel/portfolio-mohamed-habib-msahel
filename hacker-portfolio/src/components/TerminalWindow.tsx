@@ -207,7 +207,7 @@ ${d.about_bio.map(l => `<p style="color:var(--white)">${l || '&nbsp;'}</p>`).joi
 <p class="hl-dim">Encryption: <span class="hl-green">AES-256</span> | Protocol: <span class="hl-green">HTTPS/3</span></p>
 <p>&nbsp;</p>
 <p><span class="hl-green">${links[0]}</span> <a href="https://github.com/mohamedhabibmsahel" target="_blank" style="color:var(--cyan)">github.com/mohamedhabibmsahel</a></p>
-<p><span class="hl-green">${links[1]}</span> <a href="https://www.linkedin.com/in/mohamed-habib-m-sahel-9bb5a0217" target="_blank" style="color:var(--cyan)">linkedin.com/in/mohamed-habib-m-sahel-9bb5a0217</a></p>
+<p><span class="hl-green">${links[1]}</span> <a href="https://www.linkedin.com/in/mohamed-habib-msahel/" target="_blank" style="color:var(--cyan)">linkedin.com/in/mohamed-habib-msahel</a></p>
 <p><span class="hl-green">${links[2]}</span> <a href="mailto:msahel.medhabib@gmail.com" style="color:var(--cyan)">msahel.medhabib@gmail.com</a></p>
 <p>&nbsp;</p>
 <p class="hl-dim">${d.cmd_contact_scroll}</p>`);

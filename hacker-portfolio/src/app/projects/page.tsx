@@ -4,7 +4,7 @@ import { CASE_STUDIES } from '@/data/case-studies';
 import './projects.css';
 
 /**
- * Server component on purpose. The terminal at / is client-rendered, so a
+ * Server component on purpose. The terminal at /terminal is client-rendered, so a
  * crawler sees almost nothing there; these pages are the part of the site a
  * search engine can actually read.
  */
@@ -31,7 +31,7 @@ export default function ProjectsIndex() {
           <span className="cs-brand">
             <b>habib</b>@portfolio:~/projects
           </span>
-          <Link href="/">← Back to terminal</Link>
+          <Link href="/">← Home</Link>
         </nav>
 
         <main>
@@ -58,7 +58,7 @@ export default function ProjectsIndex() {
           </ol>
 
           <footer className="cs-foot">
-            Mohamed Habib Msahel — Mobile Engineer, Flutter &amp; Node.js. Tunis, Tunisia.{' '}
+            Mohamed Habib Msahel, Flutter &amp; Node.js developer in Tunis. Available for freelance projects:{' '}
             <a href="mailto:msahel.medhabib@gmail.com">msahel.medhabib@gmail.com</a>
           </footer>
         </main>

@@ -280,7 +280,7 @@ export default function RecruiterMode({ lang, onLangChange, onSwitchBack, classi
                   View GitHub →
                 </a>
                 <a
-                  href="https://www.linkedin.com/in/mohamed-habib-m-sahel-9bb5a0217"
+                  href="https://www.linkedin.com/in/mohamed-habib-msahel/"
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
@@ -344,7 +344,7 @@ export default function RecruiterMode({ lang, onLangChange, onSwitchBack, classi
             { num: '2+', label: lang === 'ar' ? 'سنوات خبرة' : lang === 'fr' ? "Ans d'expérience" : 'Years Experience' },
             { num: `${PROJECTS.filter(p => !p.classified).length}+`, label: lang === 'ar' ? 'مشاريع' : lang === 'fr' ? 'Projets' : 'Projects' },
             { num: `${SKILLS.length}+`, label: lang === 'ar' ? 'تقنية' : lang === 'fr' ? 'Technologies' : 'Technologies' },
-            { num: '100%', label: lang === 'ar' ? 'التزام' : lang === 'fr' ? 'Engagement' : 'Commitment' },
+            { num: '4', label: lang === 'ar' ? 'تطبيقات على App Store' : lang === 'fr' ? "Apps sur l'App Store" : 'App Store apps' },
           ].map((s, i) => (
             <div key={i} style={{ textAlign: 'center' }}>
               <div style={{
@@ -373,9 +373,9 @@ export default function RecruiterMode({ lang, onLangChange, onSwitchBack, classi
               period: lang === 'fr' ? 'Août 2025 – Présent' : lang === 'ar' ? 'أغسطس 2025 – الحاضر' : 'Aug 2025 – Present',
               title: lang === 'fr' ? 'Ingénieur Développement Mobile' : lang === 'ar' ? 'مهندس تطوير تطبيقات محمولة' : 'Mobile Engineer',
               org: 'Microzed Tunisie (ex-Le Bosphore)',
-              desc: lang === 'fr' ? '5 applications Flutter (~137 écrans) et les 4 backends Node.js/MySQL qui les alimentent. 4 applications iOS livrées en production, dont une publiée sur l\'App Store.'
-                : lang === 'ar' ? '5 تطبيقات Flutter (حوالي 137 شاشة) و4 واجهات خلفية بـ Node.js و MySQL. 4 تطبيقات iOS في الإنتاج، أحدها منشور على App Store.'
-                  : 'Five Flutter apps (~137 screens) and the four Node.js/MySQL backends behind them. Four iOS apps shipped to production, one published on the App Store.',
+              desc: lang === 'fr' ? '5 applications Flutter (~137 écrans) et les 4 backends Node.js/MySQL qui les alimentent. 4 applications iOS livrées en production, toutes publiées sur l\'App Store.'
+                : lang === 'ar' ? '5 تطبيقات Flutter (حوالي 137 شاشة) و4 واجهات خلفية بـ Node.js و MySQL. 4 تطبيقات iOS في الإنتاج، جميعها منشورة على App Store.'
+                  : 'Five Flutter apps (~137 screens) and the four Node.js/MySQL backends behind them. Four iOS apps shipped to production, all four published on the App Store.',
               type: 'work',
             },
             {
@@ -397,7 +397,7 @@ export default function RecruiterMode({ lang, onLangChange, onSwitchBack, classi
               type: 'work',
             },
             {
-              period: lang === 'fr' ? 'Sept 2018 – Présent' : lang === 'ar' ? 'سبتمبر 2018 – الحاضر' : 'Sept 2018 – Present',
+              period: '2018 – 2023',
               title: lang === 'fr' ? 'Diplôme d\'Ingénieur — Informatique' : lang === 'ar' ? 'شهادة مهندس دوله — علوم الحاسب' : 'Engineering Degree — Computer Science',
               org: 'ESPRIT',
               desc: lang === 'fr' ? 'Cycle d\'ingénieur en informatique à l\'École Supérieure Privée d\'Ingénierie et de Technologie (Tunis).'
@@ -645,7 +645,7 @@ export default function RecruiterMode({ lang, onLangChange, onSwitchBack, classi
               ✉ {lang === 'ar' ? 'إرسال بريد' : lang === 'fr' ? 'Envoyer Email' : 'Send Email'}
             </a>
             <a
-              href="https://www.linkedin.com/in/mohamed-habib-m-sahel-9bb5a0217"
+              href="https://www.linkedin.com/in/mohamed-habib-msahel/"
               target="_blank"
               rel="noopener noreferrer"
               style={{
@@ -827,7 +827,7 @@ export default function RecruiterMode({ lang, onLangChange, onSwitchBack, classi
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
           </a>
           <a
-            href="https://www.linkedin.com/in/mohamed-habib-m-sahel-9bb5a0217"
+            href="https://www.linkedin.com/in/mohamed-habib-msahel/"
             target="_blank" rel="noopener noreferrer"
             style={{ color: 'inherit', transition: 'color 0.2s', opacity: 0.7 }}
             onMouseEnter={e => (e.currentTarget.style.opacity = '1')}

@@ -1,12 +1,21 @@
 # Portfolio — Mohamed Habib Msahel
 
-Interactive terminal portfolio built with Next.js, deployed to GitHub Pages.
+Freelance portfolio with an interactive terminal version at `/terminal`, built with Next.js, deployed to GitHub Pages.
 
 **Live:** https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel/
 
 ## Stack
 
 Next.js (static export) · TypeScript · Framer Motion · Web Audio API
+
+## Pages
+
+- `/` and `/fr`: client-facing home page. Copy lives in `src/data/home.ts`.
+- `/projects`: case studies, from `src/data/case-studies.ts`.
+- `/terminal`: the interactive terminal.
+
+The CVs are printed from `cv/cv-fr.html` and `cv/cv-en.html` with Chrome
+(Print, Save as PDF, no margins) into `public/assets/`.
 
 ## Development
 

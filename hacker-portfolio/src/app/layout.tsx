@@ -1,11 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { CASE_STUDIES } from "@/data/case-studies";
 
-const BASE = "/portfolio-mohamed-habib-msahel";
 const SITE = "https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel";
-
-const CASE_STUDY_LINKS = CASE_STUDIES.map((c) => ({ slug: c.slug, title: c.title }));
 
 const PERSON_JSONLD = {
   "@context": "https://schema.org",
@@ -33,20 +29,20 @@ const PERSON_JSONLD = {
 // preview (LinkedIn, WhatsApp, Slack) renders with a broken image.
 export const metadata: Metadata = {
   metadataBase: new URL("https://mohamedhabibmsahel.github.io"),
-  title: "Mohamed Habib Msahel — Mobile Engineer | Flutter & Node.js",
+  title: "Mohamed Habib Msahel — Freelance Flutter & Node.js Developer",
   description:
-    "Mobile engineer specializing in Flutter & Dart. Production iOS/Android apps backed by Node.js APIs. Tunis, Tunisia 🇹🇳 | Available for opportunities.",
+    "Freelance mobile developer in Tunis. Flutter apps for iOS and Android, with the Node.js APIs behind them. Four apps live on the App Store.",
   keywords: [
-    "Mohamed Habib Msahel", "Flutter developer", "mobile engineer", "Dart",
+    "Mohamed Habib Msahel", "Flutter developer", "freelance Flutter developer", "développeur Flutter freelance", "mobile engineer", "Dart",
     "Node.js", "React", "Next.js", "cross-platform", "Tunisia", "portfolio",
   ],
   authors: [{ name: "Mohamed Habib Msahel" }],
   openGraph: {
-    title: "Mohamed Habib Msahel — Mobile Engineer | Flutter & Node.js",
+    title: "Mohamed Habib Msahel — Freelance Flutter & Node.js Developer",
     description:
-      "Mobile engineer specializing in Flutter & Dart. Production iOS/Android apps backed by Node.js APIs. Based in Tunis, Tunisia — open to opportunities.",
+      "Flutter apps for iOS and Android, with the Node.js APIs behind them. Four apps live on the App Store. Available for freelance projects.",
     url: "https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel/",
-    siteName: "HabibOS",
+    siteName: "Mohamed Habib Msahel",
     images: [
       {
         // 1200x627 landscape — the ratio LinkedIn/Twitter render as a large card.
@@ -54,7 +50,7 @@ export const metadata: Metadata = {
         url: "/portfolio-mohamed-habib-msahel/assets/og-card.png",
         width: 1200,
         height: 627,
-        alt: "Mohamed Habib Msahel — Mobile Engineer | Flutter & Dart",
+        alt: "Mohamed Habib Msahel — freelance Flutter and Node.js developer",
       },
     ],
     locale: "en_US",
@@ -62,9 +58,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Mohamed Habib Msahel — Mobile Engineer | Flutter & Node.js",
+    title: "Mohamed Habib Msahel — Freelance Flutter & Node.js Developer",
     description:
-      "Mobile engineer specializing in Flutter & Dart. Production iOS/Android apps backed by Node.js APIs.",
+      "Flutter apps for iOS and Android, with the Node.js APIs behind them. Four apps live on the App Store.",
     images: ["/portfolio-mohamed-habib-msahel/assets/og-card.png"],
   },
 };
@@ -87,43 +83,13 @@ export default function RootLayout({
         />
       </head>
       <body suppressHydrationWarning>
-        {/* Identity in machine-readable form. The terminal is client-rendered,
-            so without this a crawler has nothing to tie this page to a person —
-            which is most of what matters when someone searches the name. */}
+        {/* Identity in machine-readable form. Ties these pages to a
+            person for search engines, which matters when someone searches the name. */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(PERSON_JSONLD) }}
         />
         {children}
-        {/* Real content for anyone — human or crawler — without JavaScript.
-            Not hidden from users with JS: noscript only renders when it is the
-            truth, so this is a fallback rather than a second, cloaked page. */}
-        <noscript>
-          <div style={{ maxWidth: 720, margin: '0 auto', padding: 24, fontFamily: 'Inter, system-ui, sans-serif', color: '#c9c0ad', background: '#2b2622', minHeight: '100vh' }}>
-            <h1 style={{ color: '#f7f5f0' }}>Mohamed Habib Msahel</h1>
-            <p>
-              Mobile Engineer — Flutter &amp; Dart, Node.js APIs. Head of the mobile
-              department at Microzed Tunisie, in Tunis.
-            </p>
-            <p>
-              Five Flutter applications and four Node.js backends for the Le Bosphore
-              group, four of them published on the App Store.
-            </p>
-            <h2 style={{ color: '#f7f5f0' }}>Case studies</h2>
-            <ul>
-              {CASE_STUDY_LINKS.map((c) => (
-                <li key={c.slug}>
-                  <a style={{ color: '#00ff00' }} href={`${BASE}/projects/${c.slug}/`}>{c.title}</a>
-                </li>
-              ))}
-            </ul>
-            <p>
-              <a style={{ color: '#00ff00' }} href={`${BASE}/projects/`}>All projects</a>
-              {' · '}
-              <a style={{ color: '#00ff00' }} href="mailto:msahel.medhabib@gmail.com">msahel.medhabib@gmail.com</a>
-            </p>
-          </div>
-        </noscript>
       </body>
     </html>
   );
