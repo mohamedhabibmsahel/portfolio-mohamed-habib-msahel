@@ -344,7 +344,7 @@ export default function RecruiterMode({ lang, onLangChange, onSwitchBack, classi
             { num: '2+', label: lang === 'ar' ? 'سنوات خبرة' : lang === 'fr' ? "Ans d'expérience" : 'Years Experience' },
             { num: `${PROJECTS.filter(p => !p.classified).length}+`, label: lang === 'ar' ? 'مشاريع' : lang === 'fr' ? 'Projets' : 'Projects' },
             { num: `${SKILLS.length}+`, label: lang === 'ar' ? 'تقنية' : lang === 'fr' ? 'Technologies' : 'Technologies' },
-            { num: '4', label: lang === 'ar' ? 'تطبيقات على App Store' : lang === 'fr' ? "Apps sur l'App Store" : 'App Store apps' },
+            { num: '5', label: lang === 'ar' ? 'تطبيقات على App Store' : lang === 'fr' ? "Apps sur l'App Store" : 'App Store apps' },
           ].map((s, i) => (
             <div key={i} style={{ textAlign: 'center' }}>
               <div style={{
@@ -373,9 +373,9 @@ export default function RecruiterMode({ lang, onLangChange, onSwitchBack, classi
               period: lang === 'fr' ? 'Août 2025 – Présent' : lang === 'ar' ? 'أغسطس 2025 – الحاضر' : 'Aug 2025 – Present',
               title: lang === 'fr' ? 'Ingénieur Développement Mobile' : lang === 'ar' ? 'مهندس تطوير تطبيقات محمولة' : 'Mobile Engineer',
               org: 'Microzed Tunisie (ex-Le Bosphore)',
-              desc: lang === 'fr' ? '5 applications Flutter (~137 écrans) et les 4 backends Node.js/MySQL qui les alimentent. 4 applications iOS livrées en production, toutes publiées sur l\'App Store.'
-                : lang === 'ar' ? '5 تطبيقات Flutter (حوالي 137 شاشة) و4 واجهات خلفية بـ Node.js و MySQL. 4 تطبيقات iOS في الإنتاج، جميعها منشورة على App Store.'
-                  : 'Five Flutter apps (~137 screens) and the four Node.js/MySQL backends behind them. Four iOS apps shipped to production, all four published on the App Store.',
+              desc: lang === 'fr' ? '6 applications Flutter (~164 écrans) et les 5 backends Node.js/MySQL qui les alimentent. 5 applications iOS livrées en production, toutes publiées sur l\'App Store.'
+                : lang === 'ar' ? '6 تطبيقات Flutter (حوالي 164 شاشة) و5 واجهات خلفية بـ Node.js و MySQL. 5 تطبيقات iOS في الإنتاج، جميعها منشورة على App Store.'
+                  : 'Six Flutter apps (~164 screens) and the five Node.js/MySQL backends behind them. Five iOS apps shipped to production, all five published on the App Store.',
               type: 'work',
             },
             {

@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://mohamedhabibmsahel.github.io"),
   title: "Mohamed Habib Msahel — Freelance Flutter & Node.js Developer",
   description:
-    "Freelance mobile developer in Tunis. Flutter apps for iOS and Android, with the Node.js APIs behind them. Four apps live on the App Store.",
+    "Freelance mobile developer in Tunis. Flutter apps for iOS and Android, with the Node.js APIs behind them. Five apps live on the App Store.",
   keywords: [
     "Mohamed Habib Msahel", "Flutter developer", "freelance Flutter developer", "développeur Flutter freelance", "mobile engineer", "Dart",
     "Node.js", "React", "Next.js", "cross-platform", "Tunisia", "portfolio",
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Mohamed Habib Msahel — Freelance Flutter & Node.js Developer",
     description:
-      "Flutter apps for iOS and Android, with the Node.js APIs behind them. Four apps live on the App Store. Available for freelance projects.",
+      "Flutter apps for iOS and Android, with the Node.js APIs behind them. Five apps live on the App Store. Available for freelance projects.",
     url: "https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel/",
     siteName: "Mohamed Habib Msahel",
     images: [
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Mohamed Habib Msahel — Freelance Flutter & Node.js Developer",
     description:
-      "Flutter apps for iOS and Android, with the Node.js APIs behind them. Four apps live on the App Store.",
+      "Flutter apps for iOS and Android, with the Node.js APIs behind them. Five apps live on the App Store.",
     images: ["/portfolio-mohamed-habib-msahel/assets/og-card.png"],
   },
 };

@@ -23,6 +23,7 @@ export interface CaseStudy {
   approach: { heading: string; body: string }[];
   stack: { group: string; items: string[] }[];
   appStore?: string;
+  playStore?: string;
   repo?: string;
 }
 
@@ -178,6 +179,45 @@ export const CASE_STUDIES: CaseStudy[] = [
       { group: 'Platform', items: ['Firebase Cloud Messaging', 'Cloudinary', 'App Store Connect'] },
     ],
     appStore: 'https://apps.apple.com/tn/app/le-bosphore-rh/id6797465768',
+    playStore: 'https://play.google.com/store/apps/details?id=tn.microzed.bosphorerh',
+  },
+  {
+    slug: 'visites-equipe',
+    projectId: 'visites_equipe',
+    title: 'Visites Équipe',
+    tagline: 'Supplier visits planned, scored and discussed by one team, in one app.',
+    period: 'Released Dec 2026',
+    role: 'Mobile engineer — Flutter app and Node.js API',
+    facts: [
+      { label: 'Screens', value: '27' },
+      { label: 'Data models', value: '32' },
+      { label: 'Backend', value: 'TypeScript' },
+      { label: 'App Store', value: 'v1.0.1' },
+    ],
+    context:
+      'Buyers visit suppliers, compare products and place orders. Visites Équipe is the internal app for that work: trips and visits planned day by day, supplier records, products, orders, and the conversation around them. Accounts are created by a company administrator.',
+    problem:
+      'A supplier visit produces photos, business cards, prices, impressions and promises, usually spread across a camera roll, a notebook and a group chat. By the time the team compares suppliers, the details are in several places and the scores are a matter of memory.',
+    approach: [
+      {
+        heading: 'Notes and photos taken on site',
+        body: 'Each visit holds its own photos and notes, and supplier records keep the photographed business card. Text is kept if the user leaves the screen part-way, because on a visit someone always interrupts.',
+      },
+      {
+        heading: 'A score the team can explain',
+        body: 'Products are rated on weighted criteria, and the API computes one score from them. A manual override sits beside the calculated value instead of replacing it, so it can always be undone. The scoring logic is covered by tests.',
+      },
+      {
+        heading: 'Messaging and calls beside the work',
+        body: 'Groups, files, voice messages, read receipts and voice calls are built in. Calls run over WebRTC, and Firebase Cloud Messaging with the native call screen lets a phone ring when the app is closed.',
+      },
+    ],
+    stack: [
+      { group: 'Mobile', items: ['Flutter', 'Dart', 'Riverpod', 'go_router', 'flutter_webrtc', 'flutter_map'] },
+      { group: 'Backend', items: ['Node.js', 'Express', 'TypeScript', 'Prisma', 'MySQL', 'Zod'] },
+      { group: 'Platform', items: ['Firebase Cloud Messaging', 'App Store Connect'] },
+    ],
+    appStore: 'https://apps.apple.com/tn/app/visites-%C3%A9quipe/id6846070073',
   },
   {
     slug: 'zebra-inventory-scanner',

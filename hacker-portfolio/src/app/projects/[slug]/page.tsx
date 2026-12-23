@@ -91,6 +91,11 @@ export default async function CaseStudyPage({
                 <a className="cs-btn cs-btn-primary" href={c.appStore} target="_blank" rel="noreferrer">
                   View on the App Store ↗
                 </a>
+                {c.playStore && (
+                  <a className="cs-btn" href={c.playStore} target="_blank" rel="noreferrer">
+                    View on Google Play ↗
+                  </a>
+                )}
               </div>
             )}
 

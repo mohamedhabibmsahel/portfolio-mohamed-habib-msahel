@@ -68,6 +68,9 @@ export default function HomePage({ lang }: { lang: HomeLang }) {
                         {s.appStore && (
                           <a href={s.appStore} target="_blank" rel="noreferrer">{c.store} ↗</a>
                         )}
+                        {s.playStore && (
+                          <a href={s.playStore} target="_blank" rel="noreferrer">Google Play ↗</a>
+                        )}
                       </div>
                     </div>
                   </li>

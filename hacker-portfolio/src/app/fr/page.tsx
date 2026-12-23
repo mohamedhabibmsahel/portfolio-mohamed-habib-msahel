@@ -3,7 +3,7 @@ import HomePage from '@/components/home/HomePage';
 
 const title = 'Mohamed Habib Msahel — Développeur Flutter & Node.js freelance';
 const description =
-  'Développeur mobile freelance à Tunis : applications Flutter pour iOS et Android, API Node.js. Quatre applications publiées sur l’App Store.';
+  'Développeur mobile freelance à Tunis : applications Flutter pour iOS et Android, API Node.js. Cinq applications publiées sur l’App Store.';
 
 export const metadata: Metadata = {
   title,

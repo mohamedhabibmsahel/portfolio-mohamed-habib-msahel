@@ -12,12 +12,12 @@ import './projects.css';
 export const metadata: Metadata = {
   title: 'Projects — Mohamed Habib Msahel',
   description:
-    'Case studies from five Flutter applications and four Node.js backends built at Microzed, four of them published on the App Store.',
+    'Case studies from six Flutter applications and five Node.js backends built at Microzed, five of them published on the App Store.',
   alternates: { canonical: '/portfolio-mohamed-habib-msahel/projects/' },
   openGraph: {
     title: 'Projects — Mohamed Habib Msahel',
     description:
-      'Case studies from five Flutter applications and four Node.js backends, four published on the App Store.',
+      'Case studies from six Flutter applications and five Node.js backends, five published on the App Store.',
     url: 'https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel/projects/',
     type: 'website',
   },
@@ -38,8 +38,8 @@ export default function ProjectsIndex() {
           <p className="cs-kicker">Case studies</p>
           <h1>Projects</h1>
           <p className="cs-tagline">
-            Five Flutter applications and four Node.js backends built at Microzed for the
-            Le&nbsp;Bosphore group — four of them published on the App Store. Every figure
+            Six Flutter applications and five Node.js backends built at Microzed for the
+            Le&nbsp;Bosphore group — five of them published on the App Store. Every figure
             below is measured from the repository it describes.
           </p>
 

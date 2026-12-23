@@ -69,6 +69,20 @@ export const PROJECTS: Project[] = [
     },
   },
   {
+    id: 'visites_equipe',
+    dir: 'drwxr-xr-x  visites_equipe/',
+    name: 'Visites Équipe',
+    badge: 'LIVE',
+    tags: ['Flutter', 'Riverpod', 'Node.js', 'TypeScript', 'Prisma', 'MySQL'],
+    demo: 'https://apps.apple.com/tn/app/visites-%C3%A9quipe/id6846070073',
+    media: { type: 'image', url: '/portfolio-mohamed-habib-msahel/assets/app-visites.jpg' },
+    desc: {
+      en: 'Internal app for planning and tracking supplier visits: day-by-day trips, on-site photos and notes, supplier and product records, orders, and team messaging with voice calls. 27 screens.',
+      fr: "Application interne de planification et de suivi des visites fournisseurs : voyages jour par jour, photos et notes sur place, fiches fournisseurs et produits, commandes, messagerie d'équipe et appels vocaux. 27 écrans.",
+      ar: 'تطبيق داخلي لتخطيط زيارات الموردين ومتابعتها: رحلات يومية وصور وملاحظات ميدانية وملفات الموردين والمنتجات والطلبات ومراسلة الفريق مع مكالمات صوتية. 27 شاشة.',
+    },
+  },
+  {
     id: 'inventory_scanner',
     dir: 'drwxr-xr-x  inventory_scanner/',
     name: 'Zebra Inventory Scanner',

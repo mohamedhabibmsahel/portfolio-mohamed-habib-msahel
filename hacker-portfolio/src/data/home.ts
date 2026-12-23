@@ -57,13 +57,13 @@ export const HOME: Record<HomeLang, HomeCopy> = {
     cvFile: 'cv_mohamedhabibmsahel_en.pdf',
     photoAlt: 'Portrait of Mohamed Habib Msahel',
     facts: [
-      { value: '4', label: 'apps live on the App Store' },
-      { value: '137', label: 'screens across five Flutter apps' },
-      { value: '4', label: 'Node.js backends in production' },
+      { value: '5', label: 'apps live on the App Store, one also on Google Play' },
+      { value: '164', label: 'screens across six Flutter apps' },
+      { value: '5', label: 'Node.js backends in production' },
     ],
     workTitle: 'Recent work',
     workIntro:
-      'Built for the Le Bosphore retail group. The four published apps can be checked on the App Store.',
+      'Built for the Le Bosphore retail group. The five published apps can be checked in the stores.',
     caseStudy: 'Read the case study',
     store: 'App Store',
     servicesTitle: 'What I can build for you',
@@ -90,7 +90,7 @@ export const HOME: Record<HomeLang, HomeCopy> = {
       {
         period: 'Since Aug 2025',
         title: 'Mobile engineer, Microzed Tunisie (formerly Le Bosphore)',
-        body: 'Five Flutter apps and the Node.js backends behind them.',
+        body: 'Six Flutter apps and the Node.js backends behind them.',
       },
       {
         period: 'Feb – Jul 2025',
@@ -130,13 +130,13 @@ export const HOME: Record<HomeLang, HomeCopy> = {
     cvFile: 'cv_mohamedhabibmsahel.pdf',
     photoAlt: 'Portrait de Mohamed Habib Msahel',
     facts: [
-      { value: '4', label: 'applications publiées sur l’App Store' },
-      { value: '137', label: 'écrans sur cinq applications Flutter' },
-      { value: '4', label: 'backends Node.js en production' },
+      { value: '5', label: 'applications publiées sur l’App Store, dont une aussi sur Google Play' },
+      { value: '164', label: 'écrans sur six applications Flutter' },
+      { value: '5', label: 'backends Node.js en production' },
     ],
     workTitle: 'Réalisations récentes',
     workIntro:
-      'Développées pour le groupe Le Bosphore. Les quatre applications publiées sont consultables sur l’App Store.',
+      'Développées pour le groupe Le Bosphore. Les cinq applications publiées sont consultables sur les stores.',
     caseStudy: 'Étude de cas (en anglais)',
     store: 'App Store',
     servicesTitle: 'Ce que je peux développer pour vous',
@@ -163,7 +163,7 @@ export const HOME: Record<HomeLang, HomeCopy> = {
       {
         period: 'Depuis août 2025',
         title: 'Ingénieur mobile, Microzed Tunisie (ex-Le Bosphore)',
-        body: 'Cinq applications Flutter et les backends Node.js qui les alimentent.',
+        body: 'Six applications Flutter et les backends Node.js qui les alimentent.',
       },
       {
         period: 'Fév. – juil. 2025',
