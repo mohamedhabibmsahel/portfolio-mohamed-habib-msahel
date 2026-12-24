@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Visits from "@/components/Visits";
 import "./globals.css";
 
 const SITE = "https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel";
@@ -90,6 +91,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(PERSON_JSONLD) }}
         />
         {children}
+        <Visits />
       </body>
     </html>
   );

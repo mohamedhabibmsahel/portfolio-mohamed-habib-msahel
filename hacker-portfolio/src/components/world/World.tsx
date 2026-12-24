@@ -4,6 +4,7 @@ import { EMAIL, HOME, type HomeLang } from '@/data/home';
 import { CRAFT, icons, SKILLS, stops, UI } from '@/data/town';
 import type { World as Town } from '@/world/engine';
 import { sfx } from '@/world/sfx';
+import { track } from '@/lib/visits';
 import '@fontsource-variable/fredoka/index.css';
 import './world.css';
 
@@ -101,6 +102,18 @@ export default function World({ base, files = base }: { base: string; files?: st
     if (!menu && d.open) d.close();
     if (!menu && playing) canvas.current?.focus(); // so that Space jumps again
   }, [menu, playing]);
+
+  // Anonymous counts of who plays: once at the start, once after a minute on screen.
+  const played = useRef(-1); // seconds, -1 before the first start
+  useEffect(() => {
+    if (!playing) return;
+    if (played.current < 0) { played.current = 0; track('play-start'); }
+    const t = setInterval(() => {
+      if (document.hidden || played.current >= 60) return;
+      if (++played.current === 60) track('play-1-minute');
+    }, 1000);
+    return () => clearInterval(t);
+  }, [playing]);
 
   const start = useCallback(() => {
     sfx.unlock();
