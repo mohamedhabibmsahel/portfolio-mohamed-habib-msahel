@@ -1,5 +1,5 @@
 /**
- * Copy for the client-facing home page, in English (/) and French (/fr).
+ * Copy for the home page, English (/) and French (/fr).
  *
  * Same rule as case-studies.ts: state only what can be checked. No client
  * quotes, no business results, no response-time promises.
@@ -13,6 +13,18 @@ export const GITHUB = 'https://github.com/mohamedhabibmsahel';
 
 /** Raw <a href> and <img src> do not get Next's basePath, so it is spelled out. */
 export const ASSETS = '/portfolio-mohamed-habib-msahel/assets';
+
+/** The case studies are in English; these are the few words the French page borrows from them. */
+export const FACTS_FR: Record<string, string> = {
+  Screens: 'Écrans',
+  'Dart files': 'Fichiers Dart',
+  'API endpoints': 'Routes d’API',
+  Endpoints: 'Routes d’API',
+  'Data models': 'Modèles de données',
+  'JS files': 'Fichiers JS',
+  Target: 'Appareils',
+  'Zebra handhelds': 'Terminaux Zebra',
+};
 
 export interface HomeCopy {
   navWork: string;
@@ -28,8 +40,10 @@ export interface HomeCopy {
   photoAlt: string;
   facts: { value: string; label: string }[];
   workTitle: string;
-  workIntro: string;
   caseStudy: string;
+  /** What the button beside each live screen does, by project id, and under the services. */
+  demo: Record<string, string>;
+  demoNote: string;
   store: string;
   servicesTitle: string;
   services: { title: string; body: string }[];
@@ -62,9 +76,12 @@ export const HOME: Record<HomeLang, HomeCopy> = {
       { value: '5', label: 'Node.js backends in production' },
     ],
     workTitle: 'Recent work',
-    workIntro:
-      'Built for the Le Bosphore retail group. The five published apps can be checked in the stores.',
     caseStudy: 'Read the case study',
+    demo: {
+      librairie_bosphore: 'Add a product', bosphore_statistics: 'Change the period', bosphore_dispatching: 'Scan a carton', bosphore_rh: 'Clock in',
+      visites_equipe: 'Score a supplier', inventory_scanner: 'Pull the trigger', pos_finance: 'Ring up a sale', request: 'Send a request',
+    },
+    demoNote: 'Working demo with sample data',
     store: 'App Store',
     servicesTitle: 'What I can build for you',
     services: [
@@ -114,7 +131,7 @@ export const HOME: Record<HomeLang, HomeCopy> = {
     mailSubject: 'Freelance project',
     mailBody:
       'Hello Mohamed Habib,\n\nWhat the app should do:\n\nWho will use it:\n\nDeadline and budget:\n\n',
-    footerTerminal: 'Curious? Try the terminal version of this site',
+    footerTerminal: 'Terminal version',
   },
   fr: {
     navWork: 'Réalisations',
@@ -135,9 +152,12 @@ export const HOME: Record<HomeLang, HomeCopy> = {
       { value: '5', label: 'backends Node.js en production' },
     ],
     workTitle: 'Réalisations récentes',
-    workIntro:
-      'Développées pour le groupe Le Bosphore. Les cinq applications publiées sont consultables sur les stores.',
     caseStudy: 'Étude de cas (en anglais)',
+    demo: {
+      librairie_bosphore: 'Ajouter un article', bosphore_statistics: 'Changer la période', bosphore_dispatching: 'Scanner un carton', bosphore_rh: 'Pointer',
+      visites_equipe: 'Noter un fournisseur', inventory_scanner: 'Presser la gâchette', pos_finance: 'Encaisser une vente', request: 'Envoyer une requête',
+    },
+    demoNote: 'Démo interactive, données fictives',
     store: 'App Store',
     servicesTitle: 'Ce que je peux développer pour vous',
     services: [
@@ -187,7 +207,7 @@ export const HOME: Record<HomeLang, HomeCopy> = {
     mailSubject: 'Projet freelance',
     mailBody:
       'Bonjour Mohamed Habib,\n\nCe que l’application doit faire :\n\nQui l’utilisera :\n\nDélai et budget :\n\n',
-    footerTerminal: 'Curieux ? Essayez la version terminal de ce site',
+    footerTerminal: 'Version terminal',
   },
 };
 

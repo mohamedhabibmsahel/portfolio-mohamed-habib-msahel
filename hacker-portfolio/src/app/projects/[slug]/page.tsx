@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CASE_STUDIES, CASE_STUDY_BY_SLUG } from '@/data/case-studies';
+import { PROJECTS } from '@/data/portfolio';
+import { EMAIL } from '@/data/home';
+import '@fontsource-variable/instrument-sans/wdth.css';
 import '../projects.css';
 
 const SITE = 'https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel';
@@ -40,6 +43,8 @@ export default async function CaseStudyPage({
   const { slug } = await params;
   const c = CASE_STUDY_BY_SLUG[slug];
   if (!c) notFound();
+  const media = PROJECTS.find((p) => p.id === c.projectId)?.media;
+  const icon = media?.type === 'image' ? media.url : null;
 
   // Described, not asserted: a crawler reading this gets the same claims a
   // person does, in a form it can resolve.
@@ -59,82 +64,80 @@ export default async function CaseStudyPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <div className="cs-shell">
-        <nav className="cs-top" aria-label="Breadcrumb">
-          <span className="cs-brand">
-            <b>habib</b>@portfolio:~/projects/{c.slug}
-          </span>
-          <Link href="/projects">← All projects</Link>
-        </nav>
-
-        <main>
-          <article>
-            <p className="cs-kicker">{c.period}</p>
-            <h1>{c.title}</h1>
-            <p className="cs-tagline">{c.tagline}</p>
-
-            <div className="cs-meta">
-              <span>{c.role}</span>
-            </div>
-
-            <dl className="cs-facts">
-              {c.facts.map((f) => (
-                <div className="cs-fact" key={f.label}>
-                  <dt>{f.label}</dt>
-                  <dd>{f.value}</dd>
-                </div>
-              ))}
-            </dl>
-
-            {c.appStore && (
-              <div className="cs-actions">
-                <a className="cs-btn cs-btn-primary" href={c.appStore} target="_blank" rel="noreferrer">
-                  View on the App Store ↗
-                </a>
-                {c.playStore && (
-                  <a className="cs-btn" href={c.playStore} target="_blank" rel="noreferrer">
-                    View on Google Play ↗
-                  </a>
+      <main>
+        <article>
+          <header className={`cs-head is-${c.projectId}`}>
+            <nav className="cs-top">
+              <Link href="/">Mohamed Habib Msahel</Link>
+              <Link href="/projects">All projects</Link>
+            </nav>
+            <div className="cs-title">
+              <div>
+                <h1>{c.title}</h1>
+                <p className="cs-tagline">{c.tagline}</p>
+                <p className="cs-meta"><span>{c.role}</span><span>{c.period}</span></p>
+                {c.appStore && (
+                  <div className="cs-actions">
+                    <a className="cs-btn cs-btn-primary" href={c.appStore} target="_blank" rel="noreferrer">
+                      View on the App Store ↗
+                    </a>
+                    {c.playStore && (
+                      <a className="cs-btn" href={c.playStore} target="_blank" rel="noreferrer">
+                        View on Google Play ↗
+                      </a>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {icon && <img src={icon} alt="" width={168} height={168} />}
+            </div>
+          </header>
 
-            <h2>Context</h2>
-            <p>{c.context}</p>
-
-            <h2>The problem</h2>
-            <p>{c.problem}</p>
-
-            <h2>Approach</h2>
-            {c.approach.map((a) => (
-              <div key={a.heading}>
-                <h3>{a.heading}</h3>
-                <p>{a.body}</p>
+          <dl className="cs-facts">
+            {c.facts.map((f) => (
+              <div className="cs-fact" key={f.label}>
+                <dt>{f.label}</dt>
+                <dd>{f.value}</dd>
               </div>
             ))}
+          </dl>
 
-            <h2>Stack</h2>
-            <div className="cs-stack">
-              {c.stack.map((g) => (
-                <div className="cs-stack-row" key={g.group}>
-                  <span className="cs-stack-group">{g.group}</span>
-                  <span className="cs-chips">
-                    {g.items.map((i) => (
-                      <span className="cs-chip" key={i}>{i}</span>
-                    ))}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </article>
-
-          <footer className="cs-foot">
-            <Link href="/projects">← All projects</Link> &nbsp;·&nbsp;{' '}
-            <Link href="/">Home</Link> &nbsp;·&nbsp; Have a similar project?{' '}
-            <a href="mailto:msahel.medhabib@gmail.com">msahel.medhabib@gmail.com</a>
-          </footer>
-        </main>
-      </div>
+          <div className="cs-body">
+            <section><h2>Context</h2><div><p>{c.context}</p></div></section>
+            <section><h2>The problem</h2><div><p>{c.problem}</p></div></section>
+            <section>
+              <h2>Approach</h2>
+              <div>
+                {c.approach.map((a) => (
+                  <div key={a.heading}>
+                    <h3>{a.heading}</h3>
+                    <p>{a.body}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <section>
+              <h2>Stack</h2>
+              <div className="cs-stack">
+                {c.stack.map((g) => (
+                  <div className="cs-stack-row" key={g.group}>
+                    <span className="cs-stack-group">{g.group}</span>
+                    <span className="cs-chips">
+                      {g.items.map((i) => <span className="cs-chip" key={i}>{i}</span>)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </article>
+      </main>
+      <footer className="cs-foot">
+        <p>Have a similar project? <a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
+        <Link href="/projects">All projects</Link>
+        <Link href="/">Home</Link>
+      </footer>
     </div>
   );
 }

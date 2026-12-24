@@ -6,11 +6,13 @@ Freelance portfolio with an interactive terminal version at `/terminal`, built w
 
 ## Stack
 
-Next.js (static export) · TypeScript · Framer Motion · Web Audio API
+Next.js (static export) · TypeScript · three.js · Framer Motion · Web Audio API
 
 ## Pages
 
 - `/` and `/fr`: client-facing home page. Copy lives in `src/data/home.ts`.
+  The 3D layer is `src/components/home/scenes.ts`: a phone (`devices.ts`) running small
+  copies of the apps drawn on a canvas (`screens.ts`), with sample data only.
 - `/projects`: case studies, from `src/data/case-studies.ts`.
 - `/terminal`: the interactive terminal.
 

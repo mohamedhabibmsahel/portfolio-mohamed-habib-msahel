@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CASE_STUDIES } from '@/data/case-studies';
+import { PROJECTS } from '@/data/portfolio';
+import { EMAIL } from '@/data/home';
+import '@fontsource-variable/instrument-sans/wdth.css';
 import './projects.css';
 
 /**
@@ -26,43 +29,44 @@ export const metadata: Metadata = {
 export default function ProjectsIndex() {
   return (
     <div className="cs">
-      <div className="cs-shell">
-        <nav className="cs-top" aria-label="Breadcrumb">
-          <span className="cs-brand">
-            <b>habib</b>@portfolio:~/projects
-          </span>
-          <Link href="/">← Home</Link>
+      <header className="cs-head">
+        <nav className="cs-top">
+          <Link href="/">Mohamed Habib Msahel</Link>
+          <Link href="/">Home</Link>
         </nav>
-
-        <main>
-          <p className="cs-kicker">Case studies</p>
-          <h1>Projects</h1>
-          <p className="cs-tagline">
-            Six Flutter applications and five Node.js backends built at Microzed for the
-            Le&nbsp;Bosphore group — five of them published on the App Store. Every figure
-            below is measured from the repository it describes.
-          </p>
-
-          <ol className="cs-list">
-            {CASE_STUDIES.map((c) => (
+        <h1>Projects</h1>
+        <p className="cs-tagline">
+          Six Flutter applications and five Node.js backends built at Microzed for the
+          Le&nbsp;Bosphore group, five of them published on the App Store. Every figure
+          is measured from the repository it describes.
+        </p>
+      </header>
+      <main>
+        <ol className="cs-list">
+          {CASE_STUDIES.map((c) => {
+            const media = PROJECTS.find((p) => p.id === c.projectId)?.media;
+            return (
               <li key={c.slug} className="cs-item">
                 <Link href={`/projects/${c.slug}`}>
+                  {media?.type === 'image' ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={media.url} alt="" width={84} height={84} />
+                  ) : (
+                    <span className="cs-noicon" aria-hidden="true">API</span>
+                  )}
                   <span className="cs-item-title">{c.title}</span>
-                  <span className="cs-item-year">
-                    {c.appStore ? <span className="cs-shipped">App&nbsp;Store</span> : c.period}
-                  </span>
+                  <span className="cs-item-year">{c.playStore ? 'App Store, Google Play' : c.appStore ? 'App Store' : c.period}</span>
                   <span className="cs-item-desc">{c.tagline}</span>
                 </Link>
               </li>
-            ))}
-          </ol>
-
-          <footer className="cs-foot">
-            Mohamed Habib Msahel, Flutter &amp; Node.js developer in Tunis. Available for freelance projects:{' '}
-            <a href="mailto:msahel.medhabib@gmail.com">msahel.medhabib@gmail.com</a>
-          </footer>
-        </main>
-      </div>
+            );
+          })}
+        </ol>
+      </main>
+      <footer className="cs-foot">
+        <p>Available for freelance projects: <a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
+        <Link href="/">Home</Link>
+      </footer>
     </div>
   );
 }
