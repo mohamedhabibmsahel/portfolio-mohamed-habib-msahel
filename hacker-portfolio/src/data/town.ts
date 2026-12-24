@@ -2,6 +2,7 @@
 import { CASE_STUDIES } from './case-studies';
 import { GITHUB, HOME, LINKEDIN, mailto, type HomeLang } from './home';
 import { PROJECTS } from './portfolio';
+import type { HeroId, MapId } from '@/world/cast';
 
 export interface Stop {
   id: string;
@@ -17,30 +18,72 @@ export const SKILLS = ['Flutter', 'Dart', 'Node.js', 'TypeScript', 'Firebase', '
 
 export const UI = {
   en: {
-    explore: 'Explore the town', loading: 'Building the town', simple: 'Main site', simpleHref: '/',
+    explore: 'Start exploring', loading: 'Building the map', simple: 'Main site', simpleHref: '/',
     failed: 'The 3D town could not load here.', places: 'Places', close: 'Close', sound: 'Sound', mute: 'Mute',
-    jump: 'Jump', hook: 'Ring', visited: 'rooftops visited', caseStudy: 'Case study', hide: 'Hide', show: 'Show',
-    welcome: 'Each rooftop is a project. Throw your ring at the glowing ones to get there, and pick up the skills on the way.',
-    keys: [['WASD', 'or arrows to run'], ['Space', 'jump twice, hold to glide'], ['E', 'throw your ring'], ['Drag', 'look around']],
-    touch: [['Stick', 'run'], ['Jump', 'hold to glide'], ['Ring', 'or tap a building'], ['Drag', 'look around']],
-    done: 'You have seen every rooftop. The lighthouse is where we talk.',
+    jump: 'Jump', map: 'Map', mascot: 'Mascot', choose: 'Map and mascot', visited: 'rooftops visited', caseStudy: 'Case study', hide: 'Hide', show: 'Show',
+    welcome: 'Each rooftop is a project with a question to answer. Find the bugs, beat the clock, and climb from visitor to legend.',
+    deskWelcome: 'You are tiny, and everything works. Run on the keyboard to type: keys 1 to 9 open the projects on the monitor. Climb on the mouse to move the pointer, and jump to click.',
+    screen: { hint: 'Jump on 1 to 9, or type a name and press Enter', none: 'Nothing by that name. Try 1 to 9.' },
+    run: 'or arrows to run', look: 'look around', drag: 'Drag', orTap: 'or tap a place',
+    done: 'You have seen every project. Contact is where we talk.',
     night: 'Night', dusk: 'Sunset', skills: 'Skills', gotSkill: 'Skill collected', allSkills: 'That is the whole toolbox!', tidy: 'Put things back',
     move: 'Move', about: 'About me', home: 'Start',
+    game: 'Challenges', score: 'Score', points: 'points', of: 'of', question: 'Question', right: 'Correct!', wrong: 'Not that one. Try again for fewer points.', known: 'Answered',
+    quizName: 'Quiz', quizAbout: 'One question on each project’s roof. The answers are in this site.',
+    bugsName: 'Bug hunt', bugsAbout: 'Eight bugs hide on every map. They chirp faster when you are close.', hint: 'Show me one', gotBug: 'Bug fixed',
+    runName: 'Timed run', runAbout: 'Run through nine hoops, once round the map.', go: 'Start the run', again: 'Run again', stop: 'Stop the run', best: 'Best', hoops: 'hoops',
+    skillsAbout: 'Twelve tools I work with, spread over the map.', gold: 'Gold', silver: 'Silver', bronze: 'Bronze', under: 'under', finished: 'Finished in',
+    ranks: ['Visitor', 'Intern', 'Junior developer', 'Senior developer', 'Lead developer', 'Legend'], allDone: 'You finished every challenge on this map.',
+    share: 'Share my score', shared: 'Copied, paste it anywhere', shareText: (n: number, most: number, rank: string) => `I scored ${n} of ${most} (${rank}) in Mohamed Habib Msahel’s 3D portfolio. Can you beat me?`,
+    newMap: 'Each map has its own score.', talk: 'Talk to me',
     craft: 'How it’s made', step: 'Step', back: 'Back', next: 'Next', leave: 'Back to the town', hire: 'Let’s talk',
   },
   fr: {
-    explore: 'Explorer la ville', loading: 'Construction de la ville', simple: 'Site principal', simpleHref: '/fr',
+    explore: 'Partir explorer', loading: 'Construction de la carte', simple: 'Site principal', simpleHref: '/fr',
     failed: 'La ville 3D n’a pas pu se charger ici.', places: 'Lieux', close: 'Fermer', sound: 'Son', mute: 'Muet',
-    jump: 'Sauter', hook: 'Anneau', visited: 'toits visités', caseStudy: 'Étude de cas (en anglais)', hide: 'Masquer', show: 'Afficher',
-    welcome: 'Chaque toit est un projet. Lancez votre anneau sur ceux qui brillent, et ramassez les compétences en chemin.',
-    keys: [['ZQSD', 'ou flèches pour courir'], ['Espace', 'double saut, maintenir pour planer'], ['E', 'lancer l’anneau'], ['Glisser', 'regarder autour']],
-    touch: [['Stick', 'courir'], ['Sauter', 'maintenir pour planer'], ['Anneau', 'ou touchez un bâtiment'], ['Glisser', 'regarder autour']],
-    done: 'Vous avez vu tous les toits. Le phare, c’est pour discuter.',
+    jump: 'Sauter', map: 'Carte', mascot: 'Mascotte', choose: 'Carte et mascotte', visited: 'toits visités', caseStudy: 'Étude de cas (en anglais)', hide: 'Masquer', show: 'Afficher',
+    welcome: 'Chaque toit est un projet, avec une question. Trouvez les bugs, battez le chrono, et passez de visiteur à légende.',
+    deskWelcome: 'Vous êtes minuscule, et tout fonctionne. Courez sur le clavier pour écrire : les touches 1 à 9 ouvrent les projets sur l’écran. Montez sur la souris pour déplacer le pointeur, et sautez pour cliquer.',
+    screen: { hint: 'Sautez sur 1 à 9, ou écrivez un nom puis Entrée', none: 'Rien à ce nom. Essayez de 1 à 9.' },
+    run: 'ou flèches pour courir', look: 'regarder autour', drag: 'Glisser', orTap: 'ou touchez un lieu',
+    done: 'Vous avez vu tous les projets. Contact, c’est pour discuter.',
     night: 'Nuit', dusk: 'Coucher de soleil', skills: 'Compétences', gotSkill: 'Compétence trouvée', allSkills: 'Vous avez toute la boîte à outils !', tidy: 'Tout remettre en place',
     move: 'Se déplacer', about: 'À propos', home: 'Départ',
+    game: 'Défis', score: 'Score', points: 'points', of: 'sur', question: 'Question', right: 'Bonne réponse !', wrong: 'Ce n’est pas ça. Réessayez pour moins de points.', known: 'Répondu',
+    quizName: 'Quiz', quizAbout: 'Une question sur le toit de chaque projet. Les réponses sont dans ce site.',
+    bugsName: 'Chasse aux bugs', bugsAbout: 'Huit bugs se cachent sur chaque carte. Ils chantent plus vite quand vous approchez.', hint: 'Montrez-m’en un', gotBug: 'Bug corrigé',
+    runName: 'Course chronométrée', runAbout: 'Passez dans neuf cerceaux, une fois autour de la carte.', go: 'Lancer la course', again: 'Recommencer', stop: 'Arrêter la course', best: 'Record', hoops: 'cerceaux',
+    skillsAbout: 'Douze outils avec lesquels je travaille, répartis sur la carte.', gold: 'Or', silver: 'Argent', bronze: 'Bronze', under: 'en moins de', finished: 'Terminé en',
+    ranks: ['Visiteur', 'Stagiaire', 'Développeur junior', 'Développeur senior', 'Lead développeur', 'Légende'], allDone: 'Vous avez terminé tous les défis de cette carte.',
+    share: 'Partager mon score', shared: 'Copié, collez-le où vous voulez', shareText: (n: number, most: number, rank: string) => `J’ai marqué ${n} points sur ${most} (${rank}) dans le portfolio 3D de Mohamed Habib Msahel. Vous faites mieux ?`,
+    newMap: 'Chaque carte a son propre score.', talk: 'Me contacter',
     craft: 'Les coulisses', step: 'Étape', back: 'Retour', next: 'Suivant', leave: 'Revenir en ville', hire: 'Parlons-en',
   },
 } as const;
+
+/** The maps and mascots on offer. `go` is the button that crosses to a roof, `jump` what Space does. */
+export const CHOICES: Record<HomeLang, { maps: Record<MapId, { name: string; about: string }>; heroes: Record<HeroId, { name: string; power: string; go: string; goHint: string; jump: string }> }> = {
+  en: {
+    maps: { town: { name: 'Harbour town', about: 'Sunset by the sea' }, moon: { name: 'Moon colony', about: 'High, slow jumps' }, desk: { name: 'Giant desk', about: 'Jump on the keys to type' }, reef: { name: 'Sunken Carthage', about: 'Swim, and ride the bubbles' } },
+    heroes: {
+      astronaut: { name: 'Astronaut', power: 'Throws his ring', go: 'Ring', goHint: 'throw your ring', jump: 'jump twice, hold to glide' },
+      flamingo: { name: 'Flamingo', power: 'Flies', go: 'Fly', goHint: 'fly to a ring', jump: 'hold to fly up' },
+      chameleon: { name: 'Chameleon', power: 'Teleports', go: 'Teleport', goHint: 'teleport to a ring', jump: 'press again in the air to teleport ahead' },
+      octopus: { name: 'Octopus', power: 'Climbs walls', go: 'Jet', goHint: 'jet to a ring', jump: 'run at a wall to climb it, jump to push off' },
+      hare: { name: 'Hare', power: 'Leaps over houses', go: 'Leap', goHint: 'leap to a ring', jump: 'giant leap, press twice for more' },
+    },
+  },
+  fr: {
+    maps: { town: { name: 'Ville portuaire', about: 'Le soir, au bord de la mer' }, moon: { name: 'Colonie lunaire', about: 'Des sauts hauts et lents' }, desk: { name: 'Bureau géant', about: 'Sautez sur les touches' }, reef: { name: 'Carthage engloutie', about: 'Nagez et suivez les bulles' } },
+    heroes: {
+      astronaut: { name: 'Astronaute', power: 'Lance son anneau', go: 'Anneau', goHint: 'lancer l’anneau', jump: 'double saut, maintenir pour planer' },
+      flamingo: { name: 'Flamant rose', power: 'Vole', go: 'Voler', goHint: 'voler vers un cercle', jump: 'maintenir pour monter' },
+      chameleon: { name: 'Caméléon', power: 'Se téléporte', go: 'Téléport', goHint: 'se téléporter vers un cercle', jump: 'encore en l’air pour se téléporter devant' },
+      octopus: { name: 'Pieuvre', power: 'Grimpe aux murs', go: 'Jet', goHint: 'se propulser vers un cercle', jump: 'courir contre un mur pour grimper, sauter pour s’élancer' },
+      hare: { name: 'Lièvre', power: 'Saute par-dessus les maisons', go: 'Bond', goHint: 'bondir vers un cercle', jump: 'bond géant, deux fois pour aller plus haut' },
+    },
+  },
+};
 
 /** The "How it's made" tour. Entry 0 is the bare model, then one technique at a time, in the order of FX in world/materials.ts. */
 export const CRAFT: Record<HomeLang, [string, string][]> = {

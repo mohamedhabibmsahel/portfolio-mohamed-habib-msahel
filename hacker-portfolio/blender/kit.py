@@ -28,11 +28,16 @@ C = {k: tuple(int(v[i:i + 2], 16) / 255 for i in (0, 2, 4)) for k, v in dict(
     green="4E8B57", leaf="3F7D54", trunk="8A6244", metal="54565F", dark="26272E", red="D8342C", paper="FBF7EF",
     wood="A8713F", asphalt="55505C", kerb="E9DFD0", pave="E6CFB0", walk="D8BC95", dune="E8C894", plank="B07D4F", plank2="9C6B42",
     pink="D93A86", rose="F06AA6", olive="7F8F4E", cactus="5E9A5B", orange="F08A24", straw="E3C27A", sky="7FC4E8", skin="C98B5E",
-    fur="E39A4B", lit="FFD58A", glow="FF4A3A", cyan="8CE3F0").items()}
+    fur="E39A4B", lit="FFD58A", glow="FF4A3A", cyan="8CE3F0",
+    moon="A9A3BA", moon2="8B85A0", crag="6F6985", hull="F1F0F4", hull2="C9CBD8", panel="565B78", deck="8187A3", amber="FF9D2E", neon="4FE3FF", violet="B06CFF",
+    magenta="FF5FC8", solar="27408F",
+    oak="9A6238", felt="2C3350", alu="C9CCD6", black="1B1D26", kraft="C99A66", tape="E9D3A6", ink="23294A", cookie="C98A45", foam="E9D6BC", coffee="4A2A1B",
+    marble="EADFC8", marble2="CDBF9F", algae="6E9A6B", seabed="E9D6A6", slabs="D9CBAA", tentacle="FF8FB4", sponge="F6A03C", brain="C95FA0", wreck="7A5537", wreck2="5E4029", bronze="5FA08E",
+    lime="9BD15A", screen="1C3C7A", duck="F7C531").items()}
 lin = lambda c: tuple(((x + 0.055) / 1.055) ** 2.4 if x > 0.04 else x / 12.92 for x in c) + (1.0,)
 
 # Surface patterns the browser draws, carried in the colour's alpha channel.
-PATTERN = dict(pave=.2, walk=.3, asphalt=.4, dune=.5, sand=.5, plank=.6, plank2=.6)
+PATTERN = dict(pave=.2, walk=.3, asphalt=.4, dune=.5, sand=.5, plank=.6, plank2=.6, moon=.7, moon2=.7, deck=.8, oak=.9, felt=.1, seabed=.5, slabs=.3, wreck=.6)
 DETAIL = 1.6
 
 wild = [0]  # set to 1 around things that grow: the browser can sink them into the ground
@@ -227,6 +232,81 @@ def car(kind, color, base=None, to=None, glow=None):
             cyl("stone", x, side * s + (.12 if s > 0 else -.12) + (0 if s < 0 else .012), wheel, wheel * .5, .014, base=b, rot=(90, 0, 0), seg=10, to=to)
 
 
+def faces(w, d):
+    """The four walls as frames whose -Y points outwards, with their width."""
+    return [(mat4((0, -d / 2, 0)), w), (mat4((w / 2, 0, 0), (0, 0, 90)), d),
+            (mat4((0, d / 2, 0), (0, 0, 180)), w), (mat4((-w / 2, 0, 0), (0, 0, -90)), d)]
+
+
+late = []  # solid things that must not change where the planting goes
+
+
+def pillar(x, y, r, z0, z1, base=None):
+    """A round thing, as a few boxes that stay inside it."""
+    x, y, _ = (base or Matrix()) @ Vector((x, y, 0))
+    n = 5 if r > 1.5 else 2 if r > .6 else 1
+    for k in range(n):
+        a = math.pi / 2 * (k + 1) / (n + 1)
+        late.append([(x - r * math.cos(a), y - r * math.sin(a), z0), (x + r * math.cos(a), y + r * math.sin(a), z1)])
+
+
+def slab(base, x, y, w, d, z0, z1):
+    late.append([(base or Matrix()) @ Vector((x + s * w / 2, y + t * d / 2, z)) for s in (-1, 1) for t in (-1, 1) for z in (z0, z1)])
+
+
+def wide(base, x, y, w, d, z0, z1):
+    """A long thing at any angle, as small boxes that stay close to it."""
+    n, m = max(1, round(w / .45)), max(1, round(d / .45))
+    u, v = w / n / 2, d / m / 2
+    for k in range(n):
+        for j in range(m):
+            c = (base or Matrix()) @ Vector((x + (2 * k + 1 - n) * u, y + (2 * j + 1 - m) * v, 0))
+            late.append([(c.x + s * u, c.y + t * v, z) for s in (-1, 1) for t in (-1, 1) for z in (z0, z1)])
+
+
+def signboard(b, lw, ld, h, sign):
+    """A lit name on the front edge of a roof, readable from both sides."""
+    if not sign:
+        return
+    z = h + 1.5
+    L = min(lw - 0.8, len(sign) * 1.0 + 1.2)
+    box("dark", 0, -ld / 2 + 0.25, z - 0.25, L, 0.18, 1.7, base=b, bevel=0.03, bottom=True, hit=True)
+    for s in (-1, 1):
+        box("metal", s * (L / 2 - .5), -ld / 2 + 0.25, h + .5, 0.14, 0.14, 0.9, base=b)
+        rod("metal", (s * (L / 2 - .5), -ld / 2 + .3, z + .8), (s * (L / 2 - .5), -ld / 2 + 1.3, h + .05), .04, 4, b)
+        slab(b, s * (L / 2 - .5), -ld / 2 + .7, .1, .9, h, h + 1.6)
+    for t in (-.12, .12):  # a line of light around the board
+        box("lit", 0, -ld / 2 + .25 + t, z - .27, L - .1, .03, .06, base=b, to=light)
+    text(sign, "lit", 0, -ld / 2 + 0.14, z + 0.13, 1.25, b, 0.03, light, L - 0.6)
+    text(sign, "lit", 0, ld / 2 - 0.36, z + 0.13, 1.25, b @ mat4((0, 0, 0), (0, 0, 180)), 0.03, light, L - 0.6)
+
+
+def landing(id, b, x, y, w, d, lw, ld, h, turn, icon):
+    """What the game needs on every roof: a mast with a glowing ring, a place to land, and a board for the app's icon."""
+    # grapple mast with a glowing ring, back left corner
+    mx, my = -lw / 2 + 1.1, ld / 2 - 1.1
+    cyl("metal", mx, my, h, 0.28, 0.25, base=b)
+    cyl("metal", mx, my, h, 0.1, 4.6, base=b, seg=8)
+    pillar(mx, my, .3, h, h + .25, b)
+    pillar(mx, my, .14, h, h + 5.95, b)
+    pillar(mx, my, .5, h, h + 2.4, b)
+    for a in (0, 120, 240):
+        rod("dark", (mx, my, h + 3.6), (mx + .8 * math.cos(math.radians(a)), my + .8 * math.sin(math.radians(a)), h + .06), .02, 4, b)
+    ring("dark", mx, my, h + 5.2, 0.62, 0.05, base=b, rot=(90, 0, 0))
+    ring("glow", mx, my, h + 5.2, 0.62, 0.11, base=b, rot=(90, 0, 0), to=light)
+    R = b @ Vector((mx, my, h + 5.2))
+    P = b @ Vector((0.6, -ld * 0.12, h))
+    p = dict(id=id, land=three(*P), ring=three(*R), center=three(x, y, h), half=[w / 2, d / 2], turn=turn)
+    if icon:
+        # board for the app icon; the picture itself is applied in the browser
+        ix, iy = lw / 2 - 1.9, ld / 2 - 0.9
+        box("dark", ix, iy, h + 0.9, 2.7, 0.2, 2.7, base=b, bevel=0.05, bottom=True)
+        box("metal", ix, iy, h, 0.2, 0.2, 1.0, base=b)
+        block([b @ Vector((ix + s * 1.3, iy + t * .1, h + u)) for s in (-1, 1) for t in (-1, 1) for u in (0, 3.6)])
+        p["icon"] = dict(at=three(*(b @ Vector((ix, iy - 0.12, h + 2.25)))), size=2.4)
+    return p
+
+
 def finish(bm, name, emit=0):
     """Turns collected geometry into an object with a vertex-colour material."""
     me = bpy.data.meshes.new(name)
@@ -246,6 +326,30 @@ def finish(bm, name, emit=0):
         nt.links.new(a.outputs[0], p.inputs["Emission Color"])
         p.inputs["Emission Strength"].default_value = emit
     me.materials.append(m)
+    return ob
+
+
+made = []
+
+
+def start():
+    bm = bmesh.new()
+    bm.loops.layers.float_color.new("Color")
+    return bm
+
+
+def prop(name, build, parent=None, at=(0, 0, 0)):
+    a, g = start(), start()
+    build(a, g)
+    ob = finish(a, name)
+    ob.location = at
+    if parent:
+        ob.parent = parent
+    made.append(ob)
+    if g.faces:
+        go = finish(g, name + "Glow")
+        go.parent = ob
+        made.append(go)
     return ob
 
 

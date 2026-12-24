@@ -16,18 +16,20 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { createDesk, type Screen } from './desk';
 import { createFace, type Mood } from './face';
-import layout from './layout.json';
+import { HEROES, MAPS, SKINS, type HeroId, type Layout, type MapId } from './cast';
+import { createHunt, type HuntHooks } from './hunt';
 import letters from './letters.json';
 import { createLife } from './life';
-import { beamMaterial, cardMaterial, cityMaterial, cutouts, detailMaterial, FX, glowMaterial, haloMaterial, mistMaterial, moteMaterial, propMaterial, seaMaterial, setNight, skyMaterial, U } from './materials';
+import { beamMaterial, bubbleMaterial, cardMaterial, cityMaterial, cutouts, detailMaterial, FX, glowMaterial, haloMaterial, mistMaterial, moteMaterial, propMaterial, seaMaterial, setNight, setScene, shaftMaterial, skyMaterial, U } from './materials';
 import { createPhysics } from './physics';
 import { CleanPass, RaysPass } from './rays';
 import { sfx } from './sfx';
 
 export type PlaceId = string;
 
-export interface Hooks {
+export interface Hooks extends HuntHooks {
   onProgress(fraction: number): void;
   /** The first pictures have been drawn, so there is something to show. */
   onReady(): void;
@@ -62,24 +64,34 @@ export interface World {
   tidy(): void;
   /** A canvas to draw the little map on. */
   map(canvas: HTMLCanvasElement | null): void;
+  /** The words for the monitor have changed. */
+  reword(): void;
+  /** Hide what was found on an earlier visit. */
+  restore(skills: number[], bugs: number[]): void;
+  /** Start the timed course from the first roof, or give it up. */
+  run(on: boolean): void;
+  /** Point at the nearest hidden bug for a while. */
+  hint(): void;
+  /** Swap the mascot, in the game or before it. */
+  hero(id: HeroId): Promise<void>;
   dispose(): void;
 }
 
-interface Place { id: string; land: number[]; ring: number[]; center: number[]; half: number[]; turn: number }
+export interface Choice { map: MapId; layout: Layout; hero: HeroId; screen: Screen }
 
-const PLACES = layout.places as (Place & { icon?: { at: number[]; size: number } })[];
-const BOXES = layout.boxes as number[][];
-const RADIUS = layout.radius;
+interface Place { id: string; land: number[]; ring: number[]; center: number[]; half: number[]; turn: number }
 
 const SCALE = 1.3;
 const BODY = 0.46; // collision half-width
 const RING = 1.25; // how far the ring on his head reaches, with room for shutters and sills
 const TALL = 2.2;
 const RUN = 9.5;
-const JUMP = 12.5;
-const GRAVITY = 30;
 const GLIDE = -3.2; // fall speed with the cape open
-const REACH = 34; // how far the ring can be thrown
+const CLIMB = 8.5; // the flamingo, while he beats his wings
+const CEILING = 46;
+const SWIM = 6.8; // upwards, with jump held
+const SURFACE = 36; // how high a swimmer gets
+const HOP = 9; // the chameleon's short jump through space
 const WINDUP = 0.26; // seconds between the throw and the pull
 const STEP = 1 / 120;
 // Where the camera stands for each step of the tour, and what it looks at.
@@ -105,16 +117,41 @@ export function createWorld(
   icons: Record<string, string>,
   skills: string[],
   hooks: Hooks,
+  { map: mapId, layout, hero: firstHero, screen }: Choice,
   lite = false,
 ): World {
+  const spec = MAPS[mapId];
+  const { gravity: GRAVITY, jump: JUMP } = spec;
+  const space = spec.scene === 'space', room_ = spec.scene === 'room', deep = spec.scene === 'deep';
+  const PLACES = layout.places as (Place & { icon?: { at: number[]; size: number } })[];
+  const BOXES = layout.boxes as number[][]; // the large shapes, which also stop the camera
+  const FIXED = [...BOXES, ...(layout.skin as number[][])]; // and every small thing he could pass through
+  const MOVING: number[][] = []; // the desk's keyboard and mouse
+  const near4 = new Map<number, number[][]>();
+  /** The boxes within reach of a point, from a grid that fills as he explores. */
+  const around = (x: number, z: number) => {
+    const i = Math.floor(x / 4), j = Math.floor(z / 4), id = i * 4096 + j;
+    let list = near4.get(id);
+    if (!list) {
+      const m = RING + 0.05, x0 = i * 4 - m, x1 = i * 4 + 4 + m, z0 = j * 4 - m, z1 = j * 4 + 4 + m;
+      near4.set(id, (list = [...FIXED.filter((b) => b[3] > x0 && b[0] < x1 && b[5] > z0 && b[2] < z1), ...MOVING]));
+    }
+    return list;
+  };
+  const RADIUS = layout.radius;
+  const HALF = layout.half;
+  const LEDGE = room_ ? 1 : 0.65; // how high he steps up without jumping
+  const BOTTOM = space ? -16 : room_ ? -26 : -2; // where a fall ends
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch = matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   let sharp = lite ? 0.7 : 1; // lowered when frames run late
   let ratio = 1;
 
+  setScene(spec.scene);
+  const sunDir0 = U.sun.value.toArray();
   const scene = new THREE.Scene();
-  const fog = new THREE.Fog(U.haze.value, 85, 380);
+  const fog = new THREE.Fog(U.haze.value, deep ? 10 : 85, deep ? 190 : 380);
   scene.fog = fog;
   const camera = new THREE.PerspectiveCamera(50, 1, 0.2, 900);
 
@@ -153,22 +190,22 @@ export function createWorld(
   sea.material = water;
   sea.rotation.x = -Math.PI / 2;
   const reflect = sea.onBeforeRender;
-  let mirrors = !touch && !lite;
+  let mirrors = !touch && !lite && spec.scene === 'sea';
   sea.onBeforeRender = (...a) => {
     const on = (mirrors || step_ !== null) && FX[5] > 0.01;
     water.uniforms.mirrored.value = on ? 1 : 0;
     if (on) reflect.apply(sea, a);
   };
   sea.position.y = -2.1;
-  scene.add(sea);
+  if (spec.scene === 'sea') scene.add(sea);
 
   // Lights exist for the mascot and the props; the town carries its own light.
-  const ambient = new THREE.HemisphereLight('#c9c4ff', '#e0a57c', 3.6);
-  const key = new THREE.DirectionalLight('#ffc48f', 4.2);
+  const ambient = new THREE.HemisphereLight(deep ? '#a8f0f4' : '#c9c4ff', deep ? '#5f9aa0' : space ? '#a49bc4' : room_ ? '#c98f68' : '#e0a57c', 3.6);
+  const key = new THREE.DirectionalLight(deep ? '#d9fff2' : space ? '#fff0dc' : '#ffc48f', 4.2);
   key.position.copy(sunDir).multiplyScalar(10).setY(6);
   const rim = new THREE.DirectionalLight('#a9bcff', 3.2);
   rim.position.set(6, 5, 8);
-  const lantern = new THREE.PointLight('#ffb765', 0, 13, 1.4); // moves to the nearest lamp
+  const lantern = new THREE.PointLight(space || deep ? '#9fe4ff' : '#ffb765', 0, 13, 1.4); // moves to the nearest lamp
   scene.add(ambient, key, rim, lantern);
   const lampAt = layout.lamps.map(v3);
 
@@ -179,10 +216,10 @@ export function createWorld(
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => (i % 3 === 1 ? Math.random() * 6 : Math.random() * 44)), 3));
     g.setAttribute('seed', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => Math.random()), 1));
-    return new THREE.Points(g, moteMaterial());
+    return new THREE.Points(g, deep ? bubbleMaterial() : moteMaterial());
   })();
   const mist = (() => {
-    const n = calm ? 0 : touch ? 220 : 520;
+    const n = calm || spec.scene !== 'sea' ? 0 : touch ? 220 : 520;
     const g = new THREE.BufferGeometry();
     const at: number[] = [];
     for (let i = 0; i < n; i++) {
@@ -194,6 +231,39 @@ export function createWorld(
     g.setAttribute('seed', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => Math.random()), 1));
     return new THREE.Points(g, mistMaterial());
   })();
+  const RISE = 30;
+  const vents = (() => {
+    const at = (layout.vents ?? []).flatMap((v) => Array.from({ length: touch ? 26 : 48 }, () => v));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at.flatMap(([x, y, z]) => { const a = Math.random() * 6.28, r = Math.random() * 0.8; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; }), 3));
+    g.setAttribute('seed', new THREE.Float32BufferAttribute(at.map(() => Math.random()), 1));
+    const m = new THREE.Points(g, bubbleMaterial(RISE));
+    m.frustumCulled = false;
+    m.renderOrder = 3;
+    return m;
+  })();
+  if (deep) {
+    scene.add(vents);
+    // sunbeams coming down through the water, wider towards the sea bed
+    const n = 16, p: number[] = [], uv: number[] = [], seed: number[] = [], index: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4, r = 9 + 46 * Math.sqrt(i / n), t = a * 1.7, w = 2.5 + (i % 4);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r, cx = Math.cos(t), cz = Math.sin(t);
+      const [sx, , sz] = sunDir0.map((q) => (q / sunDir0[1]) * 44);
+      p.push(x - cx * w * 1.5, 0, z - cz * w * 1.5, x + cx * w * 1.5, 0, z + cz * w * 1.5, x + sx + cx * w, 44, z + sz + cz * w, x + sx - cx * w, 44, z + sz - cz * w);
+      uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+      seed.push(i, i, i, i);
+      index.push(...[0, 1, 2, 0, 2, 3].map((k) => k + i * 4));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('seed', new THREE.Float32BufferAttribute(seed, 1));
+    g.setIndex(index);
+    const m = new THREE.Mesh(g, shaftMaterial());
+    m.renderOrder = 2;
+    scene.add(m);
+  }
   mist.renderOrder = 3;
   motes.frustumCulled = halos.frustumCulled = mist.frustumCulled = false;
   scene.add(motes, mist);
@@ -211,13 +281,13 @@ export function createWorld(
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(index);
-    g.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(layout.grass.flat()), 4));
+    g.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array((layout.grass as number[][]).flat()), 4));
     g.instanceCount = layout.grass.length;
     const m = new THREE.Mesh(g, cardMaterial(cutouts()));
     m.frustumCulled = false;
     return m;
   })();
-  scene.add(plants);
+  if (layout.grass.length) scene.add(plants);
 
   const beam = new THREE.Group();
   for (const s of [0, Math.PI]) {
@@ -226,16 +296,27 @@ export function createWorld(
     beam.add(cone);
   }
   beam.position.set(0, 21.9, 0);
-  scene.add(beam);
+  if (!room_) scene.add(beam);
 
   // ── mascot ────────────────────────────────────────────────────────────────
   const hero = new THREE.Group();
   hero.scale.setScalar(SCALE);
   scene.add(hero);
-  const part: Record<string, THREE.Object3D> = {};
-  const cape: { rest: Float32Array; pos: THREE.BufferAttribute }[] = [];
+  interface Body {
+    id: HeroId;
+    model: THREE.Object3D;
+    part: Record<string, THREE.Object3D>;
+    cape: { rest: Float32Array; pos: THREE.BufferAttribute }[];
+    shiny: THREE.MeshStandardMaterial[];
+  }
+  let who = HEROES[firstHero];
+  let part: Body['part'] = {};
+  let cape: Body['cape'] = [];
+  let shiny: Body['shiny'] = [];
+  const bodies: Partial<Record<HeroId, Body>> = {};
+  let env: THREE.Texture | null = null;
   const face = createFace();
-  const shiny: THREE.MeshStandardMaterial[] = [];
+  let skin = 0; // which of SKINS the chameleon wears
 
   const blob = new THREE.Mesh(
     new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2),
@@ -271,7 +352,7 @@ export function createWorld(
 
   // Dust puffs, one small pool reused.
   const dust = Array.from({ length: 14 }, () => {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: '#f3dcc0', transparent: true }));
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: deep ? '#c9f7ff' : '#f3dcc0', transparent: true }));
     m.visible = false;
     scene.add(m);
     return { m, v: new THREE.Vector3(), life: 0 };
@@ -282,10 +363,39 @@ export function createWorld(
       const d = dust[puffAt++ % dust.length];
       const a = Math.random() * Math.PI * 2;
       d.m.position.copy(pos).add(new THREE.Vector3(Math.cos(a) * 0.3, 0.12, Math.sin(a) * 0.3));
-      d.v.set(Math.cos(a) * spread, 0.8 + Math.random(), Math.sin(a) * spread);
+      d.v.set(Math.cos(a) * spread, (deep ? 2.5 : 0.8) + Math.random(), Math.sin(a) * spread);
       d.life = 1;
       d.m.visible = true;
     }
+  }
+
+  // Sparks and an opening ring, where the chameleon leaves and where he arrives.
+  const sparks = Array.from({ length: calm ? 0 : 44 }, () => {
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    m.visible = false;
+    scene.add(m);
+    return { m, v: new THREE.Vector3(), life: 0 };
+  });
+  const flashes = [0, 1].map(() => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 48), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    m.visible = false;
+    scene.add(m);
+    return { m, life: 0 };
+  });
+  let sparkAt = 0;
+  function burst(at: THREE.Vector3, color: string) {
+    for (let i = 0; i < sparks.length / 2; i++) {
+      const s = sparks[sparkAt++ % sparks.length];
+      const a = Math.random() * Math.PI * 2, u = Math.random();
+      s.m.position.set(at.x + Math.cos(a) * 0.45, at.y + 0.2 + u * 2, at.z + Math.sin(a) * 0.45);
+      s.v.set(Math.cos(a) * (1 + Math.random() * 4), (Math.random() - 0.2) * 4, Math.sin(a) * (1 + Math.random() * 4));
+      s.m.material.color.set(color);
+      s.life = 1;
+    }
+    const f = flashes.sort((a, b) => a.life - b.life)[0];
+    f.m.position.set(at.x, at.y + 1.1, at.z);
+    f.m.material.color.set(color);
+    f.life = 1;
   }
 
   // ── loading ───────────────────────────────────────────────────────────────
@@ -312,15 +422,17 @@ export function createWorld(
   let warm = 0; // pictures still to draw before the town is shown
   let life: ReturnType<typeof createLife> | null = null;
   let physics: ReturnType<typeof createPhysics> | null = null;
+  let desk: ReturnType<typeof createDesk> | null = null;
   const tokens: { o: THREE.Object3D; got: number }[] = [];
   let dead = false;
   Promise.all([
-    load('city.glb', 4_150_000),
+    load(spec.model, 4_150_000),
     load('props.glb', 84_000),
-    load('mascot.glb', 330_000),
-    textures.loadAsync(`${assets}/dusk.webp`),
-    textures.loadAsync(`${assets}/lamps.webp`),
-  ]).then(async ([city, props, mascot, dusk, lamps]) => {
+    load(who.model, 330_000),
+    textures.loadAsync(`${assets}/${spec.day}`),
+    textures.loadAsync(`${assets}/${spec.lamps}`),
+    spec.extra ? load(spec.extra, 20_000) : null,
+  ]).then(async ([city, props, mascot, dusk, lamps, extra]) => {
     if (dead) return;
     for (const t of [dusk, lamps]) {
       t.flipY = false;
@@ -335,6 +447,7 @@ export function createWorld(
 
     // ── props ──
     const plain = propMaterial();
+    if (extra) props.add(...extra.children.slice());
     props.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = o.name.endsWith('Glow') ? looks.Glow : plain;
     });
@@ -344,12 +457,23 @@ export function createWorld(
       g.add(props.getObjectByName(name)!.clone());
       return g;
     };
-    life = createLife(scene, make, layout.cats);
-    physics = createPhysics(BOXES, RADIUS, (kind, force) => {
+    life = createLife(scene, make, layout.cats as number[][], spec.scene);
+    for (const [x, y, z] of layout.cats as number[][]) FIXED.push([x - 0.45, y, z - 0.45, x + 0.45, y + 1, z + 0.45]);
+    FIXED.push(...life.docked);
+    near4.clear();
+    physics = createPhysics(FIXED, RADIUS, HALF, GRAVITY * 0.6, (kind, force) => {
       sfx.knock(kind, force);
       if (playing && force > 0.25) face.feel('angry', 1.1, time.value);
     });
-    for (const l of letters) {
+    if (room_) {
+      desk = createDesk(scene, layout as Required<Layout>, MOVING, make, icons, screen, (id) => {
+        pinned = id;
+        if (id) { visited.add(id); sfx.arrive(); face.feel('happy', 2.2, time.value); }
+        place = id;
+        hooks.onPlace(id);
+      });
+      near4.clear();
+    } else for (const l of letters) {
       const mesh = make(l.node);
       scene.add(mesh);
       physics.add({ mesh, kind: 'Letter', half: l.half, at: l.at, turn: 0 });
@@ -373,27 +497,10 @@ export function createWorld(
       tokens.push({ o, got: 0 });
     });
 
-    mascot.traverse((o) => {
-      part[o.name] = o;
-      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      if (m?.emissive) { m.emissiveIntensity = Math.min(m.emissiveIntensity, 1.1); shiny.push(m); }
-    });
     const room = new THREE.PMREMGenerator(renderer);
-    const env = room.fromScene(new RoomEnvironment(), 0.03).texture;
+    env = room.fromScene(new RoomEnvironment(), 0.03).texture;
     room.dispose();
-    for (const m of shiny) m.envMap = env;
-    hero.add(mascot);
-    part.Cape.traverse((o) => { // two sides, black and blue
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      const attr = m.geometry.attributes.position as THREE.BufferAttribute;
-      cape.push({ rest: Float32Array.from(attr.array), pos: attr });
-      m.frustumCulled = false;
-    });
-    part.Face.traverse((o) => { if ((o as THREE.Mesh).isMesh) { (o as THREE.Mesh).material = face.material; o.renderOrder = 2; } });
-    const loose = part.Ring.clone();
-    loose.position.set(0, 0, 0);
-    thrown.add(loose);
+    dress(firstHero, mascot);
 
     for (const p of PLACES) {
       if (!p.icon || !icons[p.id]) continue;
@@ -418,6 +525,55 @@ export function createWorld(
     warm = 3;
   }).catch((e) => { if (!dead) { console.error(e); hooks.onProgress(-1); } });
 
+  /** Puts a freshly loaded, or already known, mascot on stage. */
+  function dress(id: HeroId, model?: THREE.Object3D) {
+    const b = (bodies[id] ??= (() => {
+      const b: Body = { id, model: model!, part: {}, cape: [], shiny: [] };
+      b.model.traverse((o) => {
+        b.part[o.name] ??= o;
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (!m?.emissive || b.shiny.includes(m)) return;
+        m.emissiveIntensity = Math.min(m.emissiveIntensity, 1.1);
+        m.color.multiplyScalar(HEROES[id].shade);
+        m.envMap = env;
+        b.shiny.push(m);
+      });
+      b.part.Cape?.traverse((o) => { // two sides, black and blue
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const attr = m.geometry.attributes.position as THREE.BufferAttribute;
+        b.cape.push({ rest: Float32Array.from(attr.array), pos: attr });
+        m.frustumCulled = false;
+      });
+      b.part.Face?.traverse((o) => { if ((o as THREE.Mesh).isMesh) { (o as THREE.Mesh).material = face.material; o.renderOrder = 2; } });
+      if (b.part.Ring) {
+        const loose = b.part.Ring.clone();
+        loose.position.set(0, 0, 0);
+        thrown.add(loose);
+      }
+      return b;
+    })());
+    hero.clear();
+    hero.add(b.model);
+    who = HEROES[id];
+    girth = who.girth ?? RING;
+    cling = 0;
+    ({ part, cape, shiny } = b);
+    if (id === 'chameleon') paint(1);
+  }
+  /** Moves the chameleon's colours towards the skin he wears now. */
+  const tint = new THREE.Color();
+  function paint(k: number) {
+    for (const m of shiny) {
+      const i = ['Skin', 'Skin2', 'Glow'].indexOf(m.name);
+      if (i < 0) continue;
+      m.color.lerp(tint.set(SKINS[skin][i]).multiplyScalar(who.shade), k);
+      if (i === 2) m.emissive.lerp(tint.set(SKINS[skin][2]), k);
+    }
+  }
+
+  const hunt = createHunt(scene, mapId, (at) => { burst(at, '#ffcf5c'); face.feel('happy', 2, time.value); }, hooks);
+
   // ── state ─────────────────────────────────────────────────────────────────
   const home = v3(PLACES[0].land);
   const pos = home.clone();
@@ -427,6 +583,7 @@ export function createWorld(
   let coyote = 0;
   let playing = false;
   let place: string | null = null;
+  let pinned: string | null = null; // opened on the monitor, from the keyboard or the mouse
   let target: Place | null = null;
   let squash = 0;
   let stride = 0;
@@ -438,7 +595,8 @@ export function createWorld(
   const leave = { p: new THREE.Vector3(), q: new THREE.Quaternion(), t: 0 }; // blend from the opening shot into play
   let mess = false;
   let onWood = false;
-  let swing: { from: THREE.Vector3; to: THREE.Vector3; ring: THREE.Vector3; t: number; dur: number; lift: number; id: string } | null = null;
+  // On the way to a roof. A `hop` is the chameleon's short jump, which ends in the air.
+  let swing: { from: THREE.Vector3; to: THREE.Vector3; ring: THREE.Vector3; t: number; dur: number; lift: number; side?: number; id: string; hop?: boolean; warp?: boolean } | null = null;
   let throwing = 0;
   const visited = new Set<string>();
   const keys = new Set<string>();
@@ -452,19 +610,21 @@ export function createWorld(
   let lastLook = -9;
   const look = pos.clone();
   let turnBy = 0; // seconds left of turning to show the next roof
+  let girth = RING;
+  let cling = 0; // seconds left of holding on to a wall
   let near = 11; // camera distance after walls are taken into account
 
   // ── collisions: boxes against an upright box, one axis at a time ──────────
   const hits = (x: number, y: number, z: number) => {
-    for (const b of BOXES) {
+    for (const b of around(x, z)) {
       if (x + BODY > b[0] && x - BODY < b[3] && y + TALL > b[1] && y < b[4] && z + BODY > b[2] && z - BODY < b[5]) return b;
     }
     return null;
   };
-  const inTown = (x: number, z: number) => x * x + z * z < (RADIUS + 1) ** 2;
+  const inTown = (x: number, z: number) => (HALF ? Math.abs(x) < HALF[0] + 0.2 && Math.abs(z) < HALF[1] + 0.2 : x * x + z * z < (RADIUS + 1) ** 2);
   const floorAt = (x: number, y: number, z: number) => {
-    let f = inTown(x, z) ? 0.1 : -2.1;
-    for (const b of BOXES) {
+    let f = inTown(x, z) ? 0.1 : BOTTOM - 0.1;
+    for (const b of around(x, z)) {
       if (x + BODY > b[0] && x - BODY < b[3] && z + BODY > b[2] && z - BODY < b[5] && b[4] <= y + 0.3 && b[4] > f) f = b[4];
     }
     return f;
@@ -472,12 +632,12 @@ export function createWorld(
 
   // The lighthouse is round, and its step only just wide enough for him.
   const towerWall = (y: number) => 3.4 - Math.max(0, y - 1) * 0.072;
-  /** How far the nearest wall at head height is, up to RING. */
+  /** How far the nearest wall at head height is, up to his girth. */
   function room(x: number, y: number, z: number) {
     const r = Math.hypot(x, z);
-    let d = y < 17 && r > 1 ? Math.min(RING, r - towerWall(y) + RING - 0.98) : RING;
-    for (const b of BOXES) {
-      if (y + 1.05 > b[4] || y + 2.3 < b[1] || (r < 6 && b[4] === 19)) continue;
+    let d = !room_ && y < 17 && r > 1 ? Math.min(girth, r - towerWall(y) + 0.27) : girth;
+    for (const b of around(x, z)) {
+      if (y + 1.05 > b[4] || y + 2.3 < b[1] || (!room_ && r < 6 && b[4] === 19)) continue;
       const dx = x - Math.min(b[3], Math.max(b[0], x));
       const dz = z - Math.min(b[5], Math.max(b[2], z));
       if (Math.abs(dx) < d && Math.abs(dz) < d) d = Math.min(d, Math.hypot(dx, dz));
@@ -489,16 +649,16 @@ export function createWorld(
   function clear(dt: number) {
     let px = 0, pz = 0;
     const r = Math.hypot(pos.x, pos.z);
-    const wall = towerWall(pos.y) + 0.98;
-    if (pos.y < 17 && r < wall && r > 1) { px = (pos.x / r) * (wall - r); pz = (pos.z / r) * (wall - r); }
-    for (const b of BOXES) {
+    const wall = towerWall(pos.y) + girth - 0.27;
+    if (!room_ && pos.y < 17 && r < wall && r > 1) { px = (pos.x / r) * (wall - r); pz = (pos.z / r) * (wall - r); }
+    for (const b of around(pos.x, pos.z)) {
       if (pos.y + 1.05 > b[4] || pos.y + 2.3 < b[1]) continue;
       const dx = pos.x - Math.min(b[3], Math.max(b[0], pos.x));
       const dz = pos.z - Math.min(b[5], Math.max(b[2], pos.z));
       const d = Math.hypot(dx, dz);
-      if (r < 6 && b[4] === 19) continue;
-      if (d >= RING || d < 1e-4) continue;
-      const k = (RING - d) / d;
+      if (!room_ && r < 6 && b[4] === 19) continue;
+      if (d >= girth || d < 1e-4) continue;
+      const k = (girth - d) / d;
       if (Math.abs(dx * k) > Math.abs(px)) px = dx * k;
       if (Math.abs(dz * k) > Math.abs(pz)) pz = dz * k;
     }
@@ -516,44 +676,75 @@ export function createWorld(
     const r = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + stick.x;
     const len = Math.hypot(f, r);
     const k = playing && step_ === null && len > 0.12 ? (Math.min(1, len) / len) * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.45 : 1) : 0;
-    const wx = (-Math.sin(yaw) * f + Math.cos(yaw) * r) * k * RUN;
-    const wz = (-Math.cos(yaw) * f - Math.sin(yaw) * r) * k * RUN;
-    const grip = grounded ? 13 : 4.5;
-    vel.x = damp(vel.x, wx, grip, dt);
-    vel.z = damp(vel.z, wz, grip, dt);
+    const pace = RUN * (who.power === 'leap' ? 1.15 : 1);
+    const wx = (-Math.sin(yaw) * f + Math.cos(yaw) * r) * k * pace;
+    const wz = (-Math.cos(yaw) * f - Math.sin(yaw) * r) * k * pace;
+    const wings = who.power === 'wings' && !grounded;
+    const grip = grounded ? 13 : deep ? 2.6 : wings ? 3 : 4.5;
+    // in the water they all swim, the octopus best of all
+    const push = grounded ? 1 : deep ? (who.power === 'climb' ? 1.45 : who.power === 'wings' ? 1.25 : 1.1) : wings ? 1.55 : 1;
+    vel.x = damp(vel.x, wx * push, grip, dt);
+    vel.z = damp(vel.z, wz * push, grip, dt);
     if (k) facing = turnTo(facing, Math.atan2(wx, wz), 13, dt);
 
     coyote = grounded ? 0.12 : coyote - dt;
     jumpAsk -= dt;
     if (jumpAsk > 0 && coyote > 0) {
-      vel.y = JUMP;
+      vel.y = JUMP * (desk?.spring(pos) ? 1.3 : 1) * (who.power === 'leap' ? 1.5 : 1);
+      if (who.power === 'leap') sfx.boing();
       grounded = false;
       coyote = jumpAsk = 0;
       squash = -0.5;
       puff(5, 1.6);
       sfx.jump();
-    } else if (jumpAsk > 0 && spare && !grounded) {
+    } else if (jumpAsk > 0 && cling > 0) { // off the wall, backwards and up
+      vel.set(-Math.sin(facing) * 11, JUMP, -Math.cos(facing) * 11);
+      facing += Math.PI;
+      jumpAsk = cling = 0;
+      spare = true;
+      puff(6, 2);
+      sfx.jump();
+    } else if (jumpAsk > 0 && spare && !grounded && !wings && !(deep && who.power !== 'warp')) {
       spare = false;
       jumpAsk = 0;
+      if (who.power === 'warp' && hop()) return;
+      if (deep) return;
       vel.y = JUMP * 0.88;
       squash = -0.7;
       puff(7, 2.2);
       sfx.flap();
     }
-    vel.y -= GRAVITY * dt * (vel.y > 0 && !jumpHeld ? 1.7 : 1);
-    if (jumpHeld && vel.y < GLIDE) vel.y = damp(vel.y, GLIDE, 9, dt);
+    if (deep) {
+      const lifted = layout.vents!.some((v) => (pos.x - v[0]) ** 2 + (pos.z - v[2]) ** 2 < 4 && pos.y < RISE - 2);
+      const up = pos.y > SURFACE ? -1 : lifted ? 14 : jumpHeld ? (who.power === 'wings' ? CLIMB : SWIM) : -2.6;
+      vel.y = damp(vel.y, up, vel.y > up ? 1.8 : 3.2, dt);
+    } else if (wings && jumpHeld && vel.y < CLIMB) vel.y = damp(vel.y, pos.y > CEILING ? 0 : CLIMB, 4, dt);
+    else vel.y -= GRAVITY * dt * (vel.y > 0 && !jumpHeld ? 1.7 : 1);
+    if (cling > 0) { // up while he pushes against it, and slowly down when he lets go
+      vel.y = damp(vel.y, k ? 7.5 : -0.6, 14, dt);
+      cling -= dt;
+    }
+    if ((jumpHeld || wings) && who.power !== 'leap' && !deep && vel.y < GLIDE) vel.y = damp(vel.y, GLIDE, 9, dt);
     vel.y = Math.max(vel.y, -40);
 
+    const go = { x: vel.x * dt, z: vel.z * dt };
+    if (grounded) desk?.ride(pos, go);
+    if (who.power === 'climb' && k) { // his head meets the wall first, so that is where he takes hold
+      const gap = room(pos.x, pos.y, pos.z), l = Math.hypot(wx, wz);
+      if (gap < girth + 0.06 && room(pos.x + (wx / l) * 0.12, pos.y, pos.z + (wz / l) * 0.12) < gap - 0.05) { cling = 0.2; spare = true; }
+    }
     // low ledges are stepped over instead of stopping him
     for (const a of ['x', 'z'] as const) {
-      const next = pos[a] + vel[a] * dt;
+      const next = pos[a] + go[a];
       const x = a === 'x' ? next : pos.x;
       const z = a === 'z' ? next : pos.z;
       const b = hits(x, pos.y + 0.02, z);
       const gap = room(x, pos.y, z);
-      if (!b && gap < 1 && gap < room(pos.x, pos.y, pos.z) - 1e-4) vel[a] = 0; // too narrow for the ring
+      const tight = !b && gap < girth - 0.25 && gap < room(pos.x, pos.y, pos.z) - 1e-4;
+      if (who.power === 'climb' && k && (tight || (b && b[4] - pos.y > LEDGE && b[1] < pos.y + 1.9)) && Math.abs(go[a]) > 0.0005) { cling = 0.2; spare = true; }
+      if (tight) vel[a] = 0; // too narrow for the ring
       else if (!b) pos[a] = next;
-      else if (grounded && b[4] - pos.y < 0.65 && !hits(x, b[4] + 0.02, z)) { pos[a] = next; pos.y = b[4]; }
+      else if (grounded && b[4] - pos.y < LEDGE && !hits(x, b[4] + 0.02, z)) { pos[a] = next; pos.y = b[4]; }
       else vel[a] = 0;
     }
     clear(dt);
@@ -571,16 +762,34 @@ export function createWorld(
       grounded = spare = true;
     } else {
       const head = vel.y > 0 && hits(pos.x, ny, pos.z);
-      if (head) vel.y = 0; else pos.y = ny;
+      if (head) { vel.y = cling > 0 ? -2.5 : 0; cling = 0; } else pos.y = ny; // under a ledge he lets go, or he would hang there
       if (grounded && pos.y - f0 > 0.12) grounded = false;
     }
-    if (pos.y <= -2) { // the sea: back to the last roof, no penalty
-      sfx.splash();
-      const back = v3((PLACES.find((p) => p.id === place) ?? nearest()).land);
+    if (deep) current();
+    const far = Math.hypot(pos.x, pos.z);
+    if (far > 150) { pos.x *= 150 / far; pos.z *= 150 / far; }
+    if (pos.y <= BOTTOM) { // the sea, or space: back to the last roof, no penalty
+      if (space || room_) sfx.warp(); else sfx.splash();
+      const back = v3(((pinned ? null : PLACES.find((p) => p.id === place)) ?? nearest()).land);
       pos.copy(back).y += 5;
       vel.set(0, 0, 0);
       grounded = false;
     }
+  }
+
+  /** Under the sea a current keeps him over the city and its causeway. */
+  function current() {
+    const r = Math.hypot(pos.x, pos.z), edge = RADIUS + 0.4;
+    if (r <= edge) return;
+    let x = (pos.x / r) * edge, z = (pos.z / r) * edge;
+    for (const [x0, x1, w] of [[-98.6, -60, 2.5], [-108.6, -98, 5.7]]) { // the causeway, and the platform at its end
+      const px = Math.min(x1, Math.max(x0, pos.x)), pz = Math.min(w, Math.max(-w, pos.z));
+      if (Math.hypot(px - pos.x, pz - pos.z) < Math.hypot(x - pos.x, z - pos.z)) { x = px; z = pz; }
+    }
+    if (Math.abs(x - pos.x) > 1e-6) vel.x *= 0.9;
+    if (Math.abs(z - pos.z) > 1e-6) vel.z *= 0.9;
+    pos.x = x;
+    pos.z = z;
   }
 
   function nearest() {
@@ -588,38 +797,91 @@ export function createWorld(
   }
 
   /** The flight between two roofs: up first, across, then down on to the roof. */
-  function arc(out: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3, lift: number, t: number) {
+  function arc(out: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3, lift: number, side: number, t: number) {
     const e = t * t * (3 - 2 * t);
     out.lerpVectors(from, to, e);
+    if (side) {
+      const d = Math.hypot(to.x - from.x, to.z - from.z) || 1, k = (Math.sin(e * Math.PI) * side) / d;
+      out.x -= (to.z - from.z) * k;
+      out.z += (to.x - from.x) * k;
+    }
     out.y += (1 - (2 * e - 1) ** 4) * lift;
     return e;
   }
 
-  function fly(p: Place) {
+  /** The next skin, and a flash of the old one. */
+  function vanish(at: THREE.Vector3) {
+    burst(at, SKINS[skin][2]);
+    skin = (skin + 1) % SKINS.length;
+    sfx.warp();
+  }
+
+  /** The chameleon's short jump: ahead of him, through whatever is in between. */
+  function hop() {
+    const dx = Math.sin(facing), dz = Math.cos(facing);
+    for (let d = HOP; d > 2.5; d -= 0.5) {
+      const x = pos.x + dx * d, z = pos.z + dz * d;
+      for (const y of [pos.y, pos.y + 1.5]) {
+        if (hits(x, y + 0.02, z) || room(x, y, z) < girth - 0.25) continue;
+        const to = new THREE.Vector3(x, y, z);
+        swing = { from: pos.clone(), to, ring: to, t: 0, dur: 0.26, lift: 0, id: '', hop: true, warp: true };
+        vanish(pos);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Crosses to a roof. `sure` gets there even when there is no way through the air. */
+  function fly(p: Place, sure = false) {
     if (swing) return;
     const to = v3(p.land);
     const from = pos.clone();
     const d = from.distanceTo(to);
-    // as low as possible, but above the signs and roofs on the way
-    let lift = Math.max(2.5, d * 0.12) + Math.max(0, to.y - from.y) * 0.1;
-    const q = new THREE.Vector3();
-    const blocked = () => {
-      for (let t = 0.05; t < 0.96; t += 0.015) {
-        const e = arc(q, from, to, lift, t);
-        if (e > 0.02 && e < 0.98 && hits(q.x, q.y - 0.2, q.z)) return true;
-      }
-      return false;
+    const warp = () => {
+      swing = { from, to, ring: v3(p.ring), t: 0, dur: 0.5, lift: 0, id: p.id, warp: true };
+      facing = Math.atan2(to.x - from.x, to.z - from.z);
+      grounded = false;
+      vanish(from);
     };
-    for (let k = 0; k < 16 && blocked(); k++) lift += 0.75;
+    if (who.power === 'warp') return warp();
+    // as low as possible, but above the signs and roofs on the way
+    const least = Math.max(2.5, d * 0.12) + Math.max(0, to.y - from.y) * 0.1;
+    const q = new THREE.Vector3();
+    /** How much of a flight would go through something, giving up at `most`. */
+    const blocked = (up: number, out: number, most: number) => {
+      let n = 0;
+      for (let t = 0.01; t < 0.99 && n < most; t += 0.007) {
+        const e = arc(q, from, to, up, out, t);
+        // the first metre may be tight for his head, but never for his body
+        if (hits(q.x, q.y + 0.01, q.z) || (e > 0.01 && e < 0.99 && room(q.x, q.y, q.z) < girth - 0.4)) n++;
+      }
+      return n;
+    };
+    let lift = least, side = 0, worst = 99;
+    search: for (const out of [0, 3, -3, 6, -6, 10, -10, 18, -18, 30, -30]) {
+      for (let k = -2; k < 48; k += k < 16 ? 1 : 5) {
+        const up = Math.max(0.8, least + k * 0.75);
+        if (k < 0 && out === 0) continue; // the low road only when the high one fails
+        const n = blocked(up, out, worst);
+        if (n < worst) { worst = n; lift = up; side = out; }
+        if (!n) break search;
+      }
+    }
+    if (worst && sure) return warp();
+    if (worst) { // shut in on every side: he has to step out first
+      face.feel('angry', 1.1, time.value);
+      sfx.knock('Crate', 0.5);
+      return;
+    }
     swing = {
-      from, to, ring: v3(p.ring), t: -WINDUP / Math.max(0.7, d / 26), id: p.id,
-      dur: Math.min(1.9, Math.max(0.7, d / 26)),
-      lift,
+      from, to, ring: v3(p.ring), t: who.power === 'ring' ? -WINDUP / Math.max(0.7, d / 26) : 0, id: p.id,
+      dur: who.power === 'wings' ? Math.min(3, Math.max(1, d / 19)) : Math.min(1.9, Math.max(0.7, d / 26)),
+      lift, side,
     };
     facing = Math.atan2(to.x - from.x, to.z - from.z);
     grounded = false;
-    throwing = 1;
-    sfx.hook();
+    if (who.power === 'ring') { throwing = 1; sfx.hook(); } else sfx.flap();
   }
 
   const tmp = new THREE.Vector3();
@@ -627,7 +889,11 @@ export function createWorld(
     const s = swing!;
     s.t += dt / s.dur;
     const t = Math.max(0, Math.min(1, s.t));
-    arc(pos, s.from, s.to, s.lift, t);
+    if (s.warp) {
+      if (t >= 0.5 && !pos.equals(s.to)) { pos.copy(s.to); burst(pos, SKINS[skin][2]); }
+      if (s.t < 1) return;
+      if (s.hop) { swing = null; vel.set(Math.sin(facing) * RUN, 2, Math.cos(facing) * RUN); return; }
+    } else arc(pos, s.from, s.to, s.lift, s.side ?? 0, t);
     facing = turnTo(facing, Math.atan2(s.to.x - s.from.x, s.to.z - s.from.z), 14, dt);
     if (s.t >= 1) {
       pos.copy(s.to);
@@ -643,16 +909,17 @@ export function createWorld(
   }
 
   // ── the hook's target: nearest to the middle of the view, within reach ────
+  const reach = () => who.reach * spec.far;
   function aim() {
     let best: Place | null = null;
     let score = 0.45;
     const dir = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
     for (const p of PLACES) {
-      if (p.id === place) continue;
+      if (p.id === place && !pinned) continue;
       tmp.set(p.land[0] - pos.x, 0, p.land[2] - pos.z);
       const d = tmp.length();
-      if (d > REACH) continue;
-      const s = tmp.normalize().dot(dir) - (d / REACH) * 0.25;
+      if (d > reach()) continue;
+      const s = tmp.normalize().dot(dir) - (d / reach()) * 0.25;
       if (s > score) { score = s; best = p; }
     }
     return best;
@@ -667,6 +934,8 @@ export function createWorld(
     o.rotation.z += (z - o.rotation.z) * k;
   };
   let foot = 1;
+  let beat = 0; // of the wings
+  let lean = 0;
   function pose(dt: number, now: number) {
     const speed = Math.hypot(vel.x, vel.z);
     const run = grounded && !swing ? Math.min(1, speed / RUN) : 0;
@@ -678,11 +947,36 @@ export function createWorld(
       if (speed > 11) puff(1, 0.7);
     }
     const k = 1 - Math.exp(-16 * dt);
-    const gliding = !grounded && !swing && jumpHeld && vel.y < 0;
-    if (swing) {
+    const gliding = !deep && !grounded && !swing && jumpHeld && vel.y < 0 && who.power !== 'leap' && cling <= 0;
+    const wings = who.power === 'wings' && (swing || !grounded);
+    const swim = deep && !grounded && !swing && cling <= 0 && !wings;
+    if (wings) {
+      const up = swing || (jumpHeld && vel.y < CLIMB + 1) ? 1 : 0;
+      const old = Math.floor(beat);
+      beat += dt * (up ? 2.7 : 0.55);
+      if (up && Math.floor(beat) !== old) sfx.wing();
+      const z = 1.42 + Math.sin(beat * Math.PI * 2) * (up ? 0.72 : 0.1);
+      const fast = 1 - Math.exp(-30 * dt);
+      set('ArmL', 0, 0, z, fast); set('ArmR', 0, 0, -z, fast);
+      set('LegL', 0.95, 0, 0, k); set('LegR', 0.8, 0, 0, k);
+      set('Head', -0.35, 0, 0, k);
+    } else if (swing) {
       set('LegL', 0.7, 0, 0, k); set('LegR', 0.25, 0, 0, k);
       set('ArmL', 0.7, 0, 0.35, k); set('ArmR', -2.5, 0, 0, k);
       set('Head', -0.2, 0, 0, k);
+    } else if (cling > 0) { // hand over hand
+      const c = Math.sin(pos.y * 2.6);
+      set('ArmL', -2.3 - c * 0.5, 0, 0.35, k); set('ArmR', -2.3 + c * 0.5, 0, -0.35, k);
+      set('LegL', -0.5 + c * 0.45, 0, 0.3, k); set('LegR', -0.5 - c * 0.45, 0, -0.3, k);
+      set('Head', -0.3, 0, 0, k);
+    } else if (swim) { // a breaststroke, with kicking legs
+      const old = Math.floor(beat);
+      beat += dt * (0.5 + Math.min(1, speed / RUN) * 0.7 + (jumpHeld ? 0.4 : 0));
+      if (Math.floor(beat) !== old && playing) { sfx.stroke(); if (!calm && old % 3 === 0) { puff(2, 0.5); sfx.bubble(); } }
+      const c = Math.sin(beat * Math.PI * 2), l = Math.sin(now * (5 + speed * 0.7));
+      set('ArmL', -1.5 + c * 0.7, 0, 0.75 + c * 0.55, k); set('ArmR', -1.5 + c * 0.7, 0, -0.75 - c * 0.55, k);
+      set('LegL', 0.35 + l * 0.45, 0, 0.1, k); set('LegR', 0.35 - l * 0.45, 0, -0.1, k);
+      set('Head', -Math.min(0.5, speed * 0.05), 0, 0, k);
     } else if (!grounded) {
       set('LegL', vel.y > 0 ? -0.7 : 0.2, 0, 0, k); set('LegR', vel.y > 0 ? 0.35 : -0.15, 0, 0, k);
       set('ArmL', gliding ? 0.15 : -0.5, 0, gliding ? 1.35 : 0.6, k); set('ArmR', gliding ? 0.15 : -0.5, 0, gliding ? -1.35 : -0.6, k);
@@ -698,16 +992,22 @@ export function createWorld(
 
     squash = damp(squash, 0, 9, dt);
     hero.scale.set(SCALE * (1 + squash * 0.18), SCALE * (1 - squash * 0.26), SCALE * (1 + squash * 0.18));
+    if (swing && who.power === 'warp') { // drawn out into a thread, gone, and back again
+      const e = Math.min(1, Math.abs(swing.t - 0.5) * 2.2) ** 2;
+      hero.scale.set(SCALE * e, SCALE * (1 + (1 - e) * 1.2), SCALE * e);
+    }
+    hero.visible = hero.scale.x > 0.03;
     hero.position.copy(pos);
-    hero.position.y += run * Math.abs(Math.cos(stride)) * 0.09;
+    hero.position.y += run * Math.abs(Math.cos(stride)) * 0.09 - (desk?.sink() ?? 0);
     // a somersault on the longer flights, turning about his middle
-    const far = swing && swing.dur > 0.8 && !calm ? THREE.MathUtils.smootherstep(swing.t, 0.3, 0.82) * Math.PI * 2 : 0;
-    hero.rotation.set(far, facing, 0, 'YXZ');
-    if (far) {
+    const far = swing && who.power === 'ring' && swing.dur > 0.8 && !calm ? THREE.MathUtils.smootherstep(swing.t, 0.3, 0.82) * Math.PI * 2 : 0;
+    lean = damp(lean, swim ? Math.min(0.42, speed * 0.045) : 0, 5, dt); // stretched out in the water
+    hero.rotation.set(far + lean, facing, 0, 'YXZ');
+    if (far || lean > 0.01) {
       tmp.set(0, 1.25, 0).applyEuler(hero.rotation);
       hero.position.sub(tmp).y += 1.25;
     }
-    if (part.Body) part.Body.rotation.x = damp(part.Body.rotation.x, swing ? 0.55 : gliding ? 0.5 : run * 0.17, 10, dt);
+    if (part.Body) part.Body.rotation.x = damp(part.Body.rotation.x, wings ? Math.min(0.8, 0.25 + speed * 0.035 + (swing ? 0.4 : 0)) : swing ? 0.55 : swim ? Math.min(0.75, speed * 0.075) : gliding ? 0.5 : run * 0.17, 10, dt);
 
     const push = swing ? 1.25 : gliding ? 1.0 : Math.min(0.85, speed * 0.06 + Math.max(0, -vel.y) * 0.04);
     for (const { rest, pos: p } of cape) {
@@ -720,6 +1020,22 @@ export function createWorld(
       }
       p.needsUpdate = true;
     }
+
+    // eyes that are modelled rather than drawn: they blink, and the chameleon's look about on their own
+    const shut = (now % 3.7) < 0.13 ? 0.1 : 1;
+    for (const [i, n] of ['EyeL', 'EyeR'].entries()) {
+      const e = part[n];
+      if (!e) continue;
+      e.userData.tall ??= e.scale.y; // compressed models carry a scale of their own
+      e.scale.y = damp(e.scale.y, shut * e.userData.tall, 40, dt);
+      if (who.power !== 'warp') continue;
+      const t = Math.floor(now * 0.8 + i * 0.4);
+      const h = Math.sin((t + i * 7) * 12.9) * 0.5;
+      e.rotation.y = damp(e.rotation.y, run ? 0 : h * 0.9, 12, dt);
+      e.rotation.x = damp(e.rotation.x, run ? 0 : Math.cos(t * 7.7 + i) * 0.3, 12, dt);
+    }
+    if (part.Tail) part.Tail.rotation.set(Math.sin(now * 2.1) * 0.06 - run * 0.12, Math.sin(now * (1.6 + run * 5)) * (0.16 + run * 0.1), 0);
+    if (who.power === 'warp') paint(1 - Math.exp(-7 * dt));
 
     // moods
     still = speed > 0.5 || !grounded || !playing ? now : still;
@@ -737,6 +1053,7 @@ export function createWorld(
   const want = new THREE.Vector3();
   let baseFov = 50;
   let kick = 0;
+  let lift = 0; // looking up over his head at the monitor
   function film(dt: number, now: number) {
     if (!playing) {
       // Opening shot: low and close, so the mascot is the first thing seen.
@@ -773,7 +1090,11 @@ export function createWorld(
     }
     if (camera.view?.enabled) camera.clearViewOffset();
     const speed = Math.hypot(vel.x, vel.z);
-    if (now - lastLook > 1.2 && (speed > 2 || swing)) {
+    const work = desk && !swing && desk.busy(pos) ? 1 : 0; // at the keys or the mouse, with the monitor in view
+    lift = damp(lift, work, 2.2, dt);
+    if (work) {
+      if (now - lastLook > 1.2) { yaw = turnTo(yaw, desk!.face(pos), 2, dt); pitch = damp(pitch, 0.23, 1.5, dt); }
+    } else if (now - lastLook > 1.2 && (speed > 2 || swing)) {
       const back = facing + Math.PI;
       const turn = Math.abs(Math.atan2(Math.sin(back - yaw), Math.cos(back - yaw)));
       // ease in behind him, but not while he runs at the camera
@@ -781,18 +1102,19 @@ export function createWorld(
       pitch = damp(pitch, swing ? 0.3 : 0.34, 1.5, dt);
     }
     // After landing with nothing in view, look round to the next roof.
+    if (work) turnBy = 0;
     if (turnBy > 0) {
       turnBy -= dt;
       if (now - lastLook < 1.2 || speed > 2.5 && turnBy < 1.2) turnBy = 0;
       else if (!target) {
         const next = PLACES.filter((p) => p.id !== place && !visited.has(p.id)).concat(PLACES)
-          .find((p) => p.id !== place && Math.hypot(p.land[0] - pos.x, p.land[2] - pos.z) < REACH);
+          .find((p) => p.id !== place && Math.hypot(p.land[0] - pos.x, p.land[2] - pos.z) < reach());
         if (next) yaw = turnTo(yaw, Math.atan2(pos.x - next.land[0], pos.z - next.land[2]), 2.5, dt);
         turnBy = Math.max(turnBy, 0.1);
       }
     }
     const narrow = innerWidth < innerHeight ? 1.25 : 1;
-    dist = damp(dist, (swing ? 13.5 : 10.5) * narrow, 3, dt);
+    dist = damp(dist, (swing ? 13.5 : work ? 17 : 10.5) * narrow, 3, dt);
     look.x = damp(look.x, pos.x, 14, dt);
     look.y = damp(look.y, pos.y + 1.9, swing ? 10 : 7, dt);
     look.z = damp(look.z, pos.z, 14, dt);
@@ -809,7 +1131,7 @@ export function createWorld(
     }
     near = d < near ? damp(near, d, 18, dt) : damp(near, d, 3, dt);
     camera.position.copy(look).addScaledVector(want, near);
-    camera.lookAt(look);
+    camera.lookAt(tmp.copy(look).setY(look.y + lift * near * 0.22));
     if (leave.t > 0) {
       leave.t = Math.max(0, leave.t - dt / 1.1);
       const e = THREE.MathUtils.smootherstep(leave.t, 0, 1);
@@ -882,6 +1204,7 @@ export function createWorld(
     }
     beam.rotation.y = now * 0.32;
     (motes.material as THREE.ShaderMaterial).uniforms.at.value.copy(pos);
+    hunt.update(dt, now, pos, playing && step_ === null);
     tokens.forEach((k, i) => {
       if (k.got >= 1) return;
       k.o.rotation.y = now * 1.5 + i;
@@ -918,6 +1241,7 @@ export function createWorld(
       bank += dt;
       while (bank >= STEP) { step(STEP); bank -= STEP; }
     }
+    desk?.update(dt, now, pos, grounded && !swing);
     airTime = grounded ? 0 : airTime + dt;
     pose(dt, now);
     film(dt, now);
@@ -926,8 +1250,8 @@ export function createWorld(
     const on = grounded && !swing
       ? PLACES.find((p) => Math.abs(pos.x - p.center[0]) <= p.half[0] && Math.abs(pos.z - p.center[2]) <= p.half[1] && pos.y > p.center[1] - 0.5) ?? null
       : null;
-    if (playing && on && on.id !== place) { place = on.id; if (!visited.has(on.id)) face.feel('happy', 2.2, now); visited.add(on.id); hooks.onPlace(place); if (on.id !== 'home') sfx.arrive(); }
-    if (playing && !on && grounded && place) { place = null; hooks.onPlace(null); }
+    if (playing && on && (on.id !== place || pinned)) { place = on.id; pinned = null; desk?.show(on.id === 'home' ? null : on.id); if (!visited.has(on.id)) face.feel('happy', 2.2, now); visited.add(on.id); hooks.onPlace(place); if (on.id !== 'home') sfx.arrive(); }
+    if (playing && !on && grounded && place && !(pinned && desk?.busy(pos))) { place = pinned = null; desk?.show(null); hooks.onPlace(null); }
 
     target = playing && !swing && step_ === null ? aim() : null;
     if (target) {
@@ -944,7 +1268,7 @@ export function createWorld(
       hooks.onTarget(null);
     }
 
-    onWood = pos.x < -65 && pos.y < 1;
+    onWood = deep ? false : room_ ? pos.y < 0.2 : !space && pos.x < -65 && pos.y < 1;
     drawMap(now);
     const f = floorAt(pos.x, pos.y, pos.z);
     const gap = pos.y - f;
@@ -953,9 +1277,11 @@ export function createWorld(
     (blob.material as THREE.ShaderMaterial).uniforms.a.value = 0.6 / (1 + gap * 0.09);
 
     rope.visible = false;
-    thrown.visible = !!swing;
+    const ringing = who.power === 'ring' && !swing?.warp ? swing : null;
+    thrown.visible = !!ringing;
     if (part.Ring) part.Ring.visible = !swing;
-    if (swing) {
+    if (ringing) {
+      const swing = ringing;
       // out in the short wind-up, caught while he flies, home again at the end
       const out = Math.min(1, (swing.t * swing.dur + WINDUP) / WINDUP);
       const back = Math.max(0, (swing.t - 0.8) / 0.2);
@@ -968,6 +1294,22 @@ export function createWorld(
       rope.position.copy(tmp);
       rope.scale.z = tmp.distanceTo(thrown.position);
       rope.lookAt(thrown.position);
+    }
+    for (const s of sparks) {
+      s.life = Math.max(0, s.life - dt * 1.5);
+      s.m.visible = s.life > 0;
+      if (!s.m.visible) continue;
+      s.v.multiplyScalar(Math.exp(-2.5 * dt));
+      s.m.position.addScaledVector(s.v, dt);
+      s.m.scale.setScalar(s.life * 1.4);
+      s.m.material.opacity = s.life;
+    }
+    for (const f of flashes) {
+      f.life = Math.max(0, f.life - dt * 2);
+      f.m.visible = f.life > 0;
+      f.m.quaternion.copy(camera.quaternion);
+      f.m.scale.setScalar(0.3 + (1 - f.life) * 2.6);
+      f.m.material.opacity = f.life ** 2;
     }
     for (const d of dust) {
       if (d.life <= 0) continue;
@@ -985,21 +1327,34 @@ export function createWorld(
   let mapBase: HTMLCanvasElement | null = null;
   const MAP = 300;
   const mx = (x: number) => MAP / 2 + (x * MAP) / (RADIUS * 2 + 8);
+  const TINT = { sea: ['#3f86a5', '#efd9b4', '#6b6474', '#fbf0dc', '#cdbb9d'], space: ['#28234a', '#a9a3ba', '#565b78', '#8187a3', '#d9dae6'], deep: ['#1c6a80', '#e6d3a4', '#cfc0a0', '#e2d8c2', '#b8a988'], room: ['#4a2f26', '#a56c45', '#1b1d26', '#2c3350', '#e8e6ee'] };
   function drawBase() {
     const c = document.createElement('canvas');
     c.width = c.height = MAP;
     const g = c.getContext('2d')!;
     const disc = (r: number, fill: string) => { g.fillStyle = fill; g.beginPath(); g.arc(MAP / 2, MAP / 2, mx(r) - MAP / 2, 0, 7); g.fill(); };
-    disc(RADIUS + 3, '#3f86a5');
-    disc(RADIUS, '#efd9b4');
-    disc(62.2, '#6b6474');
-    disc(55.2, '#efd9b4');
-    disc(26, '#fbf0dc');
-    g.fillStyle = '#cdbb9d';
-    for (const b of BOXES) if (b[4] > 3 && b[3] - b[0] > 3) g.fillRect(mx(b[0]), mx(b[2]), mx(b[3]) - mx(b[0]), mx(b[5]) - mx(b[2]));
+    const [water, land, road, square, houses] = TINT[spec.scene];
+    const rect = (x: number, z: number, w: number, d: number, fill: string) => { g.fillStyle = fill; g.beginPath(); g.roundRect(mx(x - w / 2), mx(z - d / 2), mx(w) - MAP / 2, mx(d) - MAP / 2, 6); g.fill(); };
+    if (HALF) {
+      rect(0, 0, HALF[0] * 2 + 4, HALF[1] * 2 + 4, water);
+      rect(0, 0, HALF[0] * 2, HALF[1] * 2, land);
+      const [x, z, w, d] = layout.mat!;
+      rect(x, z, w, d, square);
+      const [sx, , sz, sw] = layout.screen!;
+      rect(sx, sz - 1.5, sw + 2, 4, road);
+      for (const k of layout.keys!) rect(k[2], k[3], k[4], k[5], houses);
+    } else {
+      disc(RADIUS + 3, water);
+      disc(RADIUS, land);
+      disc(62.2, road);
+      disc(55.2, land);
+      disc(26, square);
+    }
+    g.fillStyle = houses;
+    if (!HALF) for (const b of BOXES) if (b[4] > 3 && b[3] - b[0] > 3) g.fillRect(mx(b[0]), mx(b[2]), mx(b[3]) - mx(b[0]), mx(b[5]) - mx(b[2]));
     for (const p of PLACES) {
       g.fillStyle = ROOFS[p.id];
-      if (p.id === 'contact') { g.beginPath(); g.arc(mx(0), mx(0), 13, 0, 7); g.fill(); } else g.fillRect(mx(p.center[0] - p.half[0]), mx(p.center[2] - p.half[1]), mx(p.half[0]) * 2 - MAP, mx(p.half[1]) * 2 - MAP);
+      if (p.id === 'contact' && !HALF) { g.beginPath(); g.arc(mx(0), mx(0), 13, 0, 7); g.fill(); } else g.fillRect(mx(p.center[0] - p.half[0]), mx(p.center[2] - p.half[1]), mx(p.half[0]) * 2 - MAP, mx(p.half[1]) * 2 - MAP);
     }
     return c;
   }
@@ -1009,6 +1364,12 @@ export function createWorld(
     const g = map.getContext('2d')!;
     g.clearRect(0, 0, MAP, MAP);
     g.drawImage((mapBase ??= drawBase()), 0, 0);
+    const marks = hunt.marks();
+    for (const [at, color] of [[marks.hoop, '#e0912a'], [marks.bug && marks.bug.toArray(), '#e23a2c']] as const) {
+      if (!at) continue;
+      g.strokeStyle = color; g.lineWidth = 6;
+      g.beginPath(); g.arc(mx(at[0]), mx(at[2]), 10 + Math.sin(now * 5) * 3, 0, 7); g.stroke();
+    }
     tokens.forEach((k, i) => {
       if (k.got) return;
       g.fillStyle = '#c92a24';
@@ -1044,6 +1405,7 @@ export function createWorld(
     if (GAME.has(e.code)) { e.preventDefault(); keys.add(e.code); }
     if (e.code === 'Space' && !e.repeat) jump(true);
     if (e.code === 'KeyE' && !e.repeat) api.hook();
+    if (!e.repeat) desk?.real(e.code);
   });
   on('keyup', (e) => { keys.delete(e.code); if (e.code === 'Space') jump(false); });
   on('blur', () => { keys.clear(); jump(false); stick.x = stick.y = 0; });
@@ -1071,6 +1433,7 @@ export function createWorld(
     if (!tap || !playing || swing) return;
     // Tapping a building sends the hook there if it is in reach.
     ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
+    if (desk?.tap(ray)) return;
     let pick: Place | null = null;
     let closest = Infinity;
     const box = new THREE.Box3();
@@ -1081,7 +1444,7 @@ export function createWorld(
       const h = ray.ray.intersectBox(box, tmp);
       if (h && h.distanceTo(camera.position) < closest) { closest = h.distanceTo(camera.position); pick = p; }
     }
-    if (pick && Math.hypot(pick.land[0] - pos.x, pick.land[2] - pos.z) <= REACH) fly(pick);
+    if (pick && Math.hypot(pick.land[0] - pos.x, pick.land[2] - pos.z) <= reach()) fly(pick);
   };
   canvas.addEventListener('pointerup', up, { signal: off.signal });
   canvas.addEventListener('pointercancel', up, { signal: off.signal });
@@ -1104,7 +1467,7 @@ export function createWorld(
     bloom?.setPixelRatio(ratio);
     bloom?.setSize(innerWidth, innerHeight);
     sea.getRenderTarget().setSize(Math.ceil(innerWidth * (touch ? 0.35 : 0.5)), Math.ceil(innerHeight * (touch ? 0.35 : 0.5)));
-    for (const m of [halos.material, motes.material, mist.material] as THREE.ShaderMaterial[]) m.uniforms.px.value = innerHeight * ratio;
+    for (const m of [halos.material, motes.material, mist.material, vents.material] as THREE.ShaderMaterial[]) m.uniforms.px.value = innerHeight * ratio;
     camera.updateProjectionMatrix();
   };
   on('resize', () => { stale = true; });
@@ -1120,8 +1483,8 @@ export function createWorld(
       leave.q.copy(camera.quaternion);
       leave.t = calm ? 0 : 1;
       place = 'home';
-      yaw = 0;
-      facing = Math.PI;
+      yaw = spec.yaw;
+      facing = Math.PI + spec.yaw;
       look.copy(pos).y += 1.9;
       near = 7;
       hooks.onPlace('home');
@@ -1130,7 +1493,7 @@ export function createWorld(
       const p = PLACES.find((x) => x.id === id);
       if (!p) return;
       api.start();
-      if (id !== place) fly(p);
+      if (id !== place) fly(p, true);
     },
     hook() { if (playing && target && !swing) fly(target); },
     steer(x, y) { stick.x = x; stick.y = y; },
@@ -1148,7 +1511,42 @@ export function createWorld(
       step_ = n === null ? null : Math.min(SHOTS.length - 1, Math.max(0, n));
     },
     night(v) { nightWant = v ? 1 : 0; },
+    async hero(id) {
+      if (!bodies[id]) {
+        const g = await loader.loadAsync(`${assets}/${HEROES[id].model}`);
+        if (dead) return;
+        if (!bodies[id]) dress(id, g.scene);
+      }
+      if (HEROES[id] === who && hero.children[0] === bodies[id]!.model) { squash = 0.7; return; }
+      swing = null;
+      grounded = false;
+      dress(id);
+      squash = 0.9;
+      puff(8, 2.2);
+    },
+    restore(skillsHad, bugsHad) {
+      for (const i of skillsHad) if (tokens[i]) { tokens[i].got = 1; tokens[i].o.visible = false; }
+      hunt.restore(bugsHad);
+    },
+    run(on) {
+      hunt.run(on);
+      const to = hunt.goal();
+      if (!on || !to) return;
+      api.start();
+      const home = v3(PLACES.find((p) => p.id === 'home')!.land);
+      swing = null;
+      pos.copy(home).y += 0.4;
+      vel.set(0, 0, 0);
+      yaw = Math.atan2(pos.x - to[0], pos.z - to[2]);
+      facing = yaw + Math.PI;
+      turnBy = 0;
+    },
+    hint() {
+      const at = hunt.hint(pos);
+      if (at && !swing) { yaw = Math.atan2(pos.x - at.x, pos.z - at.z); turnBy = 0; lastLook = time.value; }
+    },
     tidy() { physics?.reset(); },
+    reword() { desk?.redraw(); },
     map(c) { map = c; if (c && c.height !== MAP) c.width = c.height = MAP; },
     dispose() {
       dead = true;
@@ -1156,6 +1554,7 @@ export function createWorld(
       bloom?.dispose();
       rays?.dispose();
       sea.getRenderTarget().dispose();
+      env?.dispose();
       cancelAnimationFrame(raf);
       off.abort();
       scene.traverse((o) => {
@@ -1164,13 +1563,14 @@ export function createWorld(
         for (const x of [m.material].flat()) (x as THREE.Material | undefined)?.dispose?.();
       });
       renderer.dispose();
+      renderer.forceContextLoss(); // the next map gets a canvas of its own
     },
   };
   // Lets a test stop the loop and draw exact frames.
   if (location.hash === '#test') (window as unknown as { __town?: unknown }).__town = {
     pause: () => cancelAnimationFrame(raf),
-    run: (s: number) => { for (let i = 0; i < s * 60; i++) update(1 / 60); draw(); },
-    state: () => ({ pos: pos.toArray(), grounded, place, target: target?.id, swinging: !!swing, yaw }),
+    run: (s: number, picture = true) => { for (let i = 0; i < s * 60; i++) update(1 / 60); if (picture) draw(); },
+    state: () => ({ pos: pos.toArray(), grounded, place, target: target?.id, swinging: !!swing, yaw, desk: desk?.test(), hunt: hunt.test() }),
     feel: (m: Mood) => { facing = 0.35; face.feel(m, 3, time.value); near = 4; dist = 5; },
     put: (x: number, y: number, z: number) => { pos.set(x, y, z); vel.set(0, 0, 0); grounded = false; },
     view: (y: number, p: number) => { yaw = y; pitch = p; lastLook = time.value; },

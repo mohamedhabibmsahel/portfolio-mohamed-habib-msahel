@@ -1,50 +1,16 @@
 """Builds the city: an island town at dusk, one building per project.
 
-    python city.py              -> ../public/world/city.glb, dusk.webp, lamps.webp
-                                   and ../src/world/layout.json
-    python city.py --preview p.png    quick render, no bake
-    python city.py --size 1024 --samples 16   faster, rougher bake
-    python city.py --lamps            bakes lamps.webp again and nothing else
+    python city.py     -> ../public/world/city.glb, dusk.webp, lamps.webp
+                          and ../src/world/layout.json
 
-Light is baked twice, once with only the sun and sky and once with only the
-lamps and lit windows, so the browser can fade the whole town from dusk to night
-without computing a shadow. layout.json carries what the game needs to know:
-places, landing spots, grapple rings and collision boxes, in three.js axes.
-Run pack.mjs afterwards to compress the models.
+See bake.py for its options. Run pack.mjs afterwards to compress the model.
 """
-import json
-
+from bake import bake
 from kit import *  # noqa: F403
-from kit import C, Matrix, Vector, addon_utils, arg, boxes, bpy, math, np, os, places, random, sys  # noqa: F401
+from kit import C, Matrix, Vector, bmesh, boxes, math, places, random  # noqa: F401
 
 
 # ---------------------------------------------------------------- pieces
-late = []  # solid things that must not change where the planting goes
-
-
-def pillar(x, y, r, z0, z1, base=None):
-    """A round thing, as a few boxes that stay inside it."""
-    x, y, _ = (base or Matrix()) @ Vector((x, y, 0))
-    n = 5 if r > 1.5 else 2 if r > .6 else 1
-    for k in range(n):
-        a = math.pi / 2 * (k + 1) / (n + 1)
-        late.append([(x - r * math.cos(a), y - r * math.sin(a), z0), (x + r * math.cos(a), y + r * math.sin(a), z1)])
-
-
-def slab(base, x, y, w, d, z0, z1):
-    late.append([(base or Matrix()) @ Vector((x + s * w / 2, y + t * d / 2, z)) for s in (-1, 1) for t in (-1, 1) for z in (z0, z1)])
-
-
-def wide(base, x, y, w, d, z0, z1):
-    """A long thing at any angle, as small boxes that stay close to it."""
-    n, m = max(1, round(w / .45)), max(1, round(d / .45))
-    u, v = w / n / 2, d / m / 2
-    for k in range(n):
-        for j in range(m):
-            c = (base or Matrix()) @ Vector((x + (2 * k + 1 - n) * u, y + (2 * j + 1 - m) * v, 0))
-            late.append([(c.x + s * u, c.y + t * v, z) for s in (-1, 1) for t in (-1, 1) for z in (z0, z1)])
-
-
 def window(base, x, z, face, w=0.9, h=1.3, shutters=True, lit=None, extra=None):
     """A window on the building's -Y side in `face` coordinates."""
     b = base @ face
@@ -131,12 +97,6 @@ def bougainvillea(x, h, b, w=1.5):
         blobs(random.choice(("pink", "pink", "rose", "leaf")), x + random.uniform(-w, w) * (.35 + t * .6), -.18, h * t, random.uniform(.24, .44), 3, b, sway=lambda p: .1)
 
 
-def faces(w, d):
-    """The four walls as frames whose -Y points outwards, with their width."""
-    return [(mat4((0, -d / 2, 0)), w), (mat4((w / 2, 0, 0), (0, 0, 90)), d),
-            (mat4((0, d / 2, 0), (0, 0, 180)), w), (mat4((-w / 2, 0, 0), (0, 0, -90)), d)]
-
-
 def building(id, x, y, w, d, h, wall, accent, sign, icon=False):
     """Square to the grid so that collision stays axis aligned; the front is
     whichever side looks most towards the middle of town."""
@@ -204,40 +164,8 @@ def building(id, x, y, w, d, h, wall, accent, sign, icon=False):
         dome("stone", -lw / 2 + 2.6, ld / 2 - .95, h + .96, .5, b, .35, 14)
         block([b @ Vector((-lw / 2 + 2.6 + s * .45, ld / 2 - .95 + t * .45, u)) for s in (-1, 1) for t in (-1, 1) for u in (h, h + 1.1)])
     block([f @ Vector((s * 1.55, y, z)) for s in (-1, 1) for y, z in ((0, 2.75), (-1.5, 3.35))])  # the awning, solid enough to stand on
-    # sign on the front edge of the roof, readable from both sides
-    if sign:
-        z = h + 1.5
-        L = min(lw - 0.8, len(sign) * 1.0 + 1.2)
-        box("dark", 0, -ld / 2 + 0.25, z - 0.25, L, 0.18, 1.7, base=b, bevel=0.03, bottom=True, hit=True)
-        for s in (-1, 1):
-            box("metal", s * (L / 2 - .5), -ld / 2 + 0.25, h + .5, 0.14, 0.14, 0.9, base=b)
-            rod("metal", (s * (L / 2 - .5), -ld / 2 + .3, z + .8), (s * (L / 2 - .5), -ld / 2 + 1.3, h + .05), .04, 4, b)
-            slab(b, s * (L / 2 - .5), -ld / 2 + .7, .1, .9, h, h + 1.6)
-        for t in (-.12, .12):  # a line of light around the board
-            box("lit", 0, -ld / 2 + .25 + t, z - .27, L - .1, .03, .06, base=b, to=light)
-        text(sign, "lit", 0, -ld / 2 + 0.14, z + 0.13, 1.25, b, 0.03, light, L - 0.6)
-        text(sign, "lit", 0, ld / 2 - 0.36, z + 0.13, 1.25, b @ mat4((0, 0, 0), (0, 0, 180)), 0.03, light, L - 0.6)
-    # grapple mast with a glowing ring, back left corner
-    mx, my = -lw / 2 + 1.1, ld / 2 - 1.1
-    cyl("metal", mx, my, h, 0.28, 0.25, base=b)
-    cyl("metal", mx, my, h, 0.1, 4.6, base=b, seg=8)
-    pillar(mx, my, .3, h, h + .25, b)
-    pillar(mx, my, .14, h, h + 5.95, b)
-    pillar(mx, my, .5, h, h + 2.4, b)
-    for a in (0, 120, 240):
-        rod("dark", (mx, my, h + 3.6), (mx + .8 * math.cos(math.radians(a)), my + .8 * math.sin(math.radians(a)), h + .06), .02, 4, b)
-    ring("dark", mx, my, h + 5.2, 0.62, 0.05, base=b, rot=(90, 0, 0))
-    ring("glow", mx, my, h + 5.2, 0.62, 0.11, base=b, rot=(90, 0, 0), to=light)
-    R = b @ Vector((mx, my, h + 5.2))
-    P = b @ Vector((0.6, -ld * 0.12, h))
-    p = dict(id=id, land=three(*P), ring=three(*R), center=three(x, y, h), half=[w / 2, d / 2], turn=turn)
-    if icon:
-        # board for the app icon; the picture itself is applied in the browser
-        ix, iy = lw / 2 - 1.9, ld / 2 - 0.9
-        box("dark", ix, iy, h + 0.9, 2.7, 0.2, 2.7, base=b, bevel=0.05, bottom=True)
-        box("metal", ix, iy, h, 0.2, 0.2, 1.0, base=b)
-        block([b @ Vector((ix + s * 1.3, iy + t * .1, h + u)) for s in (-1, 1) for t in (-1, 1) for u in (0, 3.6)])
-        p["icon"] = dict(at=three(*(b @ Vector((ix, iy - 0.12, h + 2.25)))), size=2.4)
+    signboard(b, lw, ld, h, sign)
+    p = landing(id, b, x, y, w, d, lw, ld, h, turn, icon)
     places.append(p)
     return b, lw, ld
 
@@ -839,116 +767,4 @@ for k in range(7):
 loose = [[a if isinstance(a, str) else round(a, 2) for a in p] for p in loose]
 cats = [[*three(8.6, -30.6, 0), 2.4], [*three(14.6, .2, .66), 1.2], [*three(-19, -11.0, 4.7), 3.1], [*three(-101, 1.6, .22), 1.6]]
 
-# ---------------------------------------------------------------- output
-city, fine, glow = finish(solid, "City"), finish(detail, "Detail"), finish(light, "Glow", 2.2)
-tris = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
-print("triangles", tris(city), tris(fine), tris(glow), "boxes", len(boxes))
-order = ["home", "librairie-le-bosphore", "bosphore-statistics", "bosphore-dispatching", "le-bosphore-rh", "visites-equipe",
-         "zebra-inventory-scanner", "pos-finance-backend", "about", "contact"]
-for p in late:
-    block(p)
-places.sort(key=lambda p: order.index(p["id"]))
-json.dump(dict(radius=R, places=places, tokens=tokens, loose=loose, cats=cats, lamps=lamps, grass=grass, boxes=boxes),
-          open(os.path.join(HERE, "../src/world/layout.json"), "w"), separators=(",", ":"))
-
-addon_utils.enable("cycles")
-sc = bpy.context.scene
-sc.render.engine = "CYCLES"
-sc.cycles.use_denoising = True
-sc.view_settings.view_transform = "Standard"
-wd = bpy.data.worlds.new("w")
-sc.world = wd
-sky = wd.node_tree.nodes["Background"]
-sky.inputs[0].default_value = (0.46, 0.47, 0.86, 1)
-sky.inputs[1].default_value = 0.62
-bpy.ops.object.light_add(type="SUN", rotation=(math.radians(58), 0, math.radians(-38)))
-sun = bpy.context.object.data
-sun.energy, sun.angle, sun.color = 4.0, 0.02, (1.0, 0.66, 0.39)
-
-if "--preview" in sys.argv:
-    sc.cycles.samples = 24
-    sc.render.resolution_x, sc.render.resolution_y = 1400, 800
-    bpy.ops.object.camera_add(location=(arg("--cx", 60.0), arg("--cy", -92.0), arg("--cz", 58.0)))
-    cam = bpy.context.object
-    cam.data.lens = arg("--lens", 34.0)
-    cam.rotation_euler = (Vector((0, arg("--ty", -2.0), 4)) - cam.location).to_track_quat("-Z", "Y").to_euler()
-    sc.camera = cam
-    sc.render.filepath = os.path.abspath(arg("--preview", ""))
-    bpy.ops.render.render(write_still=True)
-    sys.exit()
-
-# ---------------------------------------------------------------- bake
-size = arg("--size", 2048)
-SCALE = 2.6  # brightest value kept; the browser multiplies it back
-
-
-def only(ob):
-    bpy.ops.object.select_all(action="DESELECT")
-    ob.select_set(True)
-    bpy.context.view_layer.objects.active = ob
-
-
-only(city)
-bpy.ops.object.mode_set(mode="EDIT")
-bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=1.2 / size, margin_method="FRACTION", scale_to_bounds=False)
-bpy.ops.object.mode_set(mode="OBJECT")
-img = bpy.data.images.new("light", size, size, float_buffer=True, alpha=False)
-img.colorspace_settings.name = "Non-Color"
-nt = city.data.materials[0].node_tree
-node = nt.nodes.new("ShaderNodeTexImage")
-node.image = img
-nt.nodes.active = node
-fine.data.color_attributes.new("Light", "FLOAT_COLOR", "CORNER")
-fine.data.color_attributes.active_color = fine.data.color_attributes["Light"]
-bk = sc.render.bake
-bk.use_pass_direct = bk.use_pass_indirect = True
-bk.use_pass_color = False
-bk.margin = 4
-from PIL import Image  # noqa: E402
-
-corner = {}
-glowing = glow.data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
-again = "--lamps" in sys.argv  # redo only the lamp map of an unchanged town
-for name, day in (("dusk", 1), ("lamps", 0)):
-    if again and day:
-        continue
-    if not day:  # small, dim sources need samples more than they need pixels
-        size //= 2
-        img.scale(size, size)
-    sun.energy, sky.inputs[1].default_value, glowing.default_value = (4.0, .62, 0) if day else (0, 0, 9)
-    only(city)
-    sc.cycles.samples = arg("--samples", 64) * (1 if day else 4)
-    bk.target = "IMAGE_TEXTURES"
-    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"})
-    px = np.empty(size * size * 4, dtype=np.float32)
-    img.pixels.foreach_get(px)
-    rgb = np.clip(px.reshape(size, size, 4)[::-1, :, :3] / SCALE, 0, 1)
-    srgb = np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * rgb ** (1 / 2.4) - 0.055)
-    pic = Image.fromarray((srgb * 255 + 0.5).astype(np.uint8))
-    pic.save(os.path.join(OUT, name + ".webp"), quality=84, method=6)
-    if again:
-        sys.exit()
-    only(fine)
-    sc.cycles.samples = arg("--samples", 64) * 4
-    bk.target = "VERTEX_COLORS"
-    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"})
-    at = fine.data.color_attributes["Light"].data
-    a = np.empty(len(at) * 4, np.float32)
-    at.foreach_get("color", a)
-    corner[name] = a.reshape(-1, 4)[:, :3].copy()
-    print("baked", name, corner[name].mean())
-nt.nodes.remove(node)
-# small things carry colour times dusk light, and the lamplight in alpha
-at = fine.data.color_attributes["Color"].data
-a = np.empty(len(at) * 4, np.float32)
-at.foreach_get("color", a)
-a = a.reshape(-1, 4)
-a[:, :3] *= corner["dusk"] / SCALE
-a[:, 3] = np.clip(corner["lamps"].max(axis=1) / SCALE, 0, 1) ** .5
-at.foreach_set("color", a.ravel())
-fine.data.color_attributes.remove(fine.data.color_attributes["Light"])
-fine.data.color_attributes.active_color = fine.data.color_attributes["Color"]
-for o in (city, fine, glow):
-    encode(o)
-export((city, fine, glow), "city.glb")
+bake("city", ("dusk", "lamps"), "layout", radius=R, tokens=tokens, loose=loose, cats=cats, lamps=lamps, grass=grass)

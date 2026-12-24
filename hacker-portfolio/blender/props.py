@@ -4,32 +4,10 @@ Each prop is one object at the origin, facing +X, with its light left to the
 browser. A child called <Name>Glow holds the parts that shine.
 """
 from kit import *  # noqa: F403
-from kit import C, Matrix, OUT, arg, blobs, bmesh, box, bpy, car, cyl, dome, encode, export, finish, light, math, mat4, put, random, ring, rod, text  # noqa: F401
+from kit import C, Matrix, OUT, arg, blobs, bmesh, box, bpy, car, cyl, dome, encode, export, finish, light, made, math, mat4, put, prop, random, ring, rod, text  # noqa: F401
 import json
 import kit
 
-made = []
-
-
-def start():
-    bm = bmesh.new()
-    bm.loops.layers.float_color.new("Color")
-    return bm
-
-
-def prop(name, build, parent=None, at=(0, 0, 0)):
-    a, g = start(), start()
-    build(a, g)
-    ob = finish(a, name)
-    ob.location = at
-    if parent:
-        ob.parent = parent
-    made.append(ob)
-    if g.faces:
-        go = finish(g, name + "Glow")
-        go.parent = ob
-        made.append(go)
-    return ob
 
 
 prop("Truck", lambda a, g: car("truck", "red", None, a, g))

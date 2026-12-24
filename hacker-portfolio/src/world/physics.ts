@@ -2,12 +2,12 @@
 import * as CANNON from 'cannon-es';
 import type { Object3D, Vector3 } from 'three';
 
-const HALF: Record<string, number[]> = { Crate: [0.5, 0.5, 0.5], Cone: [0.29, 0.4, 0.29] };
+const HALF: Record<string, number[]> = { Crate: [0.5, 0.5, 0.5], Cone: [0.29, 0.4, 0.29], Dice: [0.5, 0.5, 0.5], Eraser: [1, 0.42, 0.47] };
 
 export interface Loose { mesh: Object3D; kind: string; half?: number[]; at: number[]; turn: number }
 
-export function createPhysics(boxes: number[][], radius: number, onKnock: (kind: string, force: number) => void) {
-  const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) });
+export function createPhysics(boxes: number[][], radius: number, half: number[] | undefined, gravity: number, onKnock: (kind: string, force: number) => void) {
+  const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -gravity, 0) });
   world.allowSleep = true;
   world.broadphase = new CANNON.SAPBroadphase(world);
   world.defaultContactMaterial.friction = 0.45;
@@ -16,14 +16,31 @@ export function createPhysics(boxes: number[][], radius: number, onKnock: (kind:
 
   // A disc of ground rather than an endless plane, so things can fall into the sea.
   const ground = new CANNON.Body({ mass: 0, collisionFilterGroup: LAND });
-  ground.addShape(new CANNON.Cylinder(radius, radius, 2, 48), new CANNON.Vec3(0, -0.93, 0));
+  if (half) ground.addShape(new CANNON.Box(new CANNON.Vec3(half[0], 1, half[1])), new CANNON.Vec3(0, -1, 0));
+  else ground.addShape(new CANNON.Cylinder(radius, radius, 2, 48), new CANNON.Vec3(0, -0.93, 0));
   world.addBody(ground);
+  // A map has thousands of boxes, so one joins only when something loose comes near it.
+  const CELL = 6;
+  const waiting = new Map<string, number[][]>();
   for (const b of boxes) {
     if (b[1] > 1.6) continue; // everything loose stays in the street
-    const body = new CANNON.Body({ mass: 0, collisionFilterGroup: LAND });
-    body.addShape(new CANNON.Box(new CANNON.Vec3((b[3] - b[0]) / 2, (b[4] - b[1]) / 2, (b[5] - b[2]) / 2)));
-    body.position.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
-    world.addBody(body);
+    for (let i = Math.floor((b[0] - 2) / CELL); i <= Math.floor((b[3] + 2) / CELL); i++) for (let k = Math.floor((b[2] - 2) / CELL); k <= Math.floor((b[5] + 2) / CELL); k++) {
+      const id = `${i},${k}`, list = waiting.get(id);
+      if (list) list.push(b); else waiting.set(id, [b]);
+    }
+  }
+  const joined = new Set<number[]>();
+  function wall(x: number, z: number) {
+    const id = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    for (const b of waiting.get(id) ?? []) {
+      if (joined.has(b)) continue;
+      joined.add(b);
+      const body = new CANNON.Body({ mass: 0, collisionFilterGroup: LAND });
+      body.addShape(new CANNON.Box(new CANNON.Vec3((b[3] - b[0]) / 2, (b[4] - b[1]) / 2, (b[5] - b[2]) / 2)));
+      body.position.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
+      world.addBody(body);
+    }
+    waiting.delete(id);
   }
   const hero = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, collisionFilterGroup: HERO, collisionFilterMask: LOOSE });
   hero.addShape(new CANNON.Sphere(0.62), new CANNON.Vec3(0, 0.62, 0));
@@ -39,6 +56,11 @@ export function createPhysics(boxes: number[][], radius: number, onKnock: (kind:
     i.body.velocity.setZero();
     i.body.angularVelocity.setZero();
     i.body.sleep();
+  }
+
+  function show({ body, loose }: { body: CANNON.Body; loose: Loose }) {
+    loose.mesh.position.set(body.position.x, body.position.y, body.position.z);
+    loose.mesh.quaternion.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w);
   }
 
   return {
@@ -58,6 +80,7 @@ export function createPhysics(boxes: number[][], radius: number, onKnock: (kind:
       const item = { body, loose: l };
       home(item);
       items.push(item);
+      show(item);
       world.addBody(body);
     },
     step(dt: number, at: Vector3, vel: Vector3) {
@@ -67,11 +90,13 @@ export function createPhysics(boxes: number[][], radius: number, onKnock: (kind:
       for (const { body } of items) {
         if (body.sleepState === CANNON.Body.SLEEPING && Math.abs(body.position.x - at.x) < 2 && Math.abs(body.position.z - at.z) < 2 && Math.abs(body.position.y - at.y) < 3) body.wakeUp();
       }
+      const awake = items.filter((i) => i.body.sleepState !== CANNON.Body.SLEEPING);
+      if (!awake.length) return; // nothing is moving
+      for (const { body } of awake) wall(body.position.x, body.position.z);
       world.step(1 / 60, dt, 3);
       for (const i of items) {
         if (i.body.position.y < -4) home(i);
-        i.loose.mesh.position.set(i.body.position.x, i.body.position.y, i.body.position.z);
-        i.loose.mesh.quaternion.set(i.body.quaternion.x, i.body.quaternion.y, i.body.quaternion.z, i.body.quaternion.w);
+        show(i);
       }
     },
     /** A shove outwards, for hard landings. */
@@ -85,7 +110,7 @@ export function createPhysics(boxes: number[][], radius: number, onKnock: (kind:
         body.applyImpulse(new CANNON.Vec3(d.x * k, 3.2 * force * body.mass * (1 - l / 4.5), d.z * k), new CANNON.Vec3(0, 0.2, 0));
       }
     },
-    reset() { items.forEach(home); },
+    reset() { for (const i of items) { home(i); show(i); } },
     moved: () => items.filter((i) => i.body.position.distanceTo(new CANNON.Vec3(...(i.loose.at as [number, number, number]))) > 0.6).length,
   };
 }

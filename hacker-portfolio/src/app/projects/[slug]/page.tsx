@@ -4,10 +4,9 @@ import { notFound } from 'next/navigation';
 import { CASE_STUDIES, CASE_STUDY_BY_SLUG } from '@/data/case-studies';
 import { PROJECTS } from '@/data/portfolio';
 import { EMAIL } from '@/data/home';
+import { share } from '@/data/share';
 import '@fontsource-variable/instrument-sans/wdth.css';
 import '../projects.css';
-
-const SITE = 'https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel';
 
 export function generateStaticParams() {
   return CASE_STUDIES.map((c) => ({ slug: c.slug }));
@@ -25,13 +24,8 @@ export async function generateMetadata({
   return {
     title,
     description: c.tagline,
-    alternates: { canonical: `/portfolio-mohamed-habib-msahel/projects/${c.slug}/` },
-    openGraph: {
-      title,
-      description: c.tagline,
-      url: `${SITE}/projects/${c.slug}/`,
-      type: 'article',
-    },
+    alternates: { canonical: `/portfolio-mohamed-habib-msahel/projects/${c.slug}` },
+    ...share(`/projects/${c.slug}`, title, c.tagline, { type: 'article' }),
   };
 }
 

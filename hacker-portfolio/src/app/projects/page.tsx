@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { CASE_STUDIES } from '@/data/case-studies';
 import { PROJECTS } from '@/data/portfolio';
 import { EMAIL } from '@/data/home';
+import { share } from '@/data/share';
 import '@fontsource-variable/instrument-sans/wdth.css';
 import './projects.css';
 
@@ -16,14 +17,12 @@ export const metadata: Metadata = {
   title: 'Projects — Mohamed Habib Msahel',
   description:
     'Case studies from six Flutter applications and five Node.js backends built at Microzed, five of them published on the App Store.',
-  alternates: { canonical: '/portfolio-mohamed-habib-msahel/projects/' },
-  openGraph: {
-    title: 'Projects — Mohamed Habib Msahel',
-    description:
-      'Case studies from six Flutter applications and five Node.js backends, five published on the App Store.',
-    url: 'https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel/projects/',
-    type: 'website',
-  },
+  alternates: { canonical: '/portfolio-mohamed-habib-msahel/projects' },
+  ...share(
+    '/projects',
+    'Projects — Mohamed Habib Msahel',
+    'Case studies from six Flutter applications and five Node.js backends, five published on the App Store.',
+  ),
 };
 
 export default function ProjectsIndex() {
