@@ -141,6 +141,13 @@ dialog.town-choose { width: min(620px, calc(100vw - 24px)); }
 .town-total progress::-webkit-progress-value { background: #e0912a; }
 .town-total progress::-moz-progress-bar { background: #e0912a; }
 .town .town-tasks { margin: 0 0 14px; }
+.town-total + .town-links, .town-total + p + .town-links { margin-top: 16px; }
+.town-invite { margin: 18px 0 10px; padding: 18px 20px 20px; border-radius: 16px; background: #16305e; color: #fff; }
+.town-invite h3 { margin: 0 0 4px; font-size: 22px; line-height: 1.2; font-weight: 600; color: #ffd58a; }
+.town-menu .town-invite p { margin: 0 0 14px; color: #e6ebf7; }
+.town-invite .town-links { margin-bottom: 12px; }
+.town-invite .town-links a:not(.main) { color: var(--ink); }
+.town-invite span { user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 .town-tasks li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 12px 0; border-bottom: 1px solid #e2d6c0; }
 .town-tasks h3 { margin: 0; }
 .town-tasks li > b { justify-self: end; font-weight: 600; font-variant-numeric: tabular-nums; }

@@ -36,6 +36,9 @@ export const UI = {
     ranks: ['Visitor', 'Intern', 'Junior developer', 'Senior developer', 'Lead developer', 'Legend'], allDone: 'You finished every challenge on this map.',
     share: 'Share my score', shared: 'Copied, paste it anywhere', shareText: (n: number, most: number, rank: string) => `I scored ${n} of ${most} (${rank}) in Mohamed Habib Msahel’s 3D portfolio. Can you beat me?`,
     newMap: 'Each map has its own score.', talk: 'Talk to me',
+    won: { quiz: 'You answered every question', bugs: 'You fixed all eight bugs', skills: 'You found all twelve skills' }, onMap: 'on this map', others: 'All challenges', playOn: 'Keep playing',
+    invite: 'Want an app like this?', inviteText: 'I design and build apps from the first screen to the server. Tell me your idea and I’ll write back.', write: 'Write to me',
+    mailSubject: 'An idea for an app', mailBody: (n: number, rank: string) => `Hello Mohamed,\n\nI played your 3D portfolio (${n} points, ${rank}) and I have an idea for an app.\n\nWhat it should do:\nWho will use it:\nWhen I need it:\n`,
     craft: 'How it’s made', step: 'Step', back: 'Back', next: 'Next', leave: 'Back to the town', hire: 'Let’s talk',
   },
   fr: {
@@ -57,6 +60,9 @@ export const UI = {
     ranks: ['Visiteur', 'Stagiaire', 'Développeur junior', 'Développeur senior', 'Lead développeur', 'Légende'], allDone: 'Vous avez terminé tous les défis de cette carte.',
     share: 'Partager mon score', shared: 'Copié, collez-le où vous voulez', shareText: (n: number, most: number, rank: string) => `J’ai marqué ${n} points sur ${most} (${rank}) dans le portfolio 3D de Mohamed Habib Msahel. Vous faites mieux ?`,
     newMap: 'Chaque carte a son propre score.', talk: 'Me contacter',
+    won: { quiz: 'Vous avez répondu à toutes les questions', bugs: 'Vous avez corrigé les huit bugs', skills: 'Vous avez trouvé les douze compétences' }, onMap: 'sur cette carte', others: 'Tous les défis', playOn: 'Continuer à jouer',
+    invite: 'Envie d’une application comme celle-ci ?', inviteText: 'Je conçois et développe des applications, du premier écran jusqu’au serveur. Parlez-moi de votre idée, je vous répondrai.', write: 'M’écrire',
+    mailSubject: 'Une idée d’application', mailBody: (n: number, rank: string) => `Bonjour Mohamed,\n\nJ’ai joué dans votre portfolio 3D (${n} points, ${rank}) et j’ai une idée d’application.\n\nCe qu’elle doit faire :\nQui va l’utiliser :\nPour quand :\n`,
     craft: 'Les coulisses', step: 'Étape', back: 'Retour', next: 'Suivant', leave: 'Revenir en ville', hire: 'Parlons-en',
   },
 } as const;

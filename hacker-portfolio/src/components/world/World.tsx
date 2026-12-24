@@ -13,6 +13,8 @@ import Quiz from './Quiz';
 import '@fontsource-variable/fredoka/index.css';
 import './world.css';
 
+type Won = 'quiz' | 'bugs' | 'skills' | 'run';
+
 const SITE = 'https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel';
 
 /**
@@ -36,6 +38,7 @@ export default function World({ base, files = base }: { base: string; files?: st
   const [game, setGame] = useState(false); // the list of challenges is open
   const [hoops, setHoops] = useState<[number, number] | null>(null); // passed and total, during a run
   const [ran, setRan] = useState<number | null>(null); // the time of the run that just ended
+  const [won, setWon] = useState<Won | null>(null); // the challenge that was just finished
   const [copied, setCopied] = useState(false);
   const [messy, setMessy] = useState(false);
   const [touch, setTouch] = useState(false);
@@ -52,6 +55,7 @@ export default function World({ base, files = base }: { base: string; files?: st
   const watch = useRef<HTMLElement>(null); // the clock of a run, written to directly
   const gameBox = useRef<HTMLDialogElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const after = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef(saves);
   const said = useRef(new Set<string>()); // what was counted since the page opened
   const menuBox = useRef<HTMLDialogElement>(null);
@@ -82,6 +86,11 @@ export default function World({ base, files = base }: { base: string; files?: st
     keep(all);
     setSaves(all);
     return all[on]!;
+  }, []);
+  /** Shows how a challenge ended, once the last find has been celebrated. */
+  const celebrate = useCallback((what: Won, wait = 1700) => {
+    clearTimeout(after.current);
+    after.current = setTimeout(() => { setWon(what); setMenu(false); setChoosing(false); setGame(true); if (what !== 'run') sfx.finale(); }, wait);
   }, []);
   const wordsNow = useRef<(typeof UI)[HomeLang]>(t); // for what the game calls long after it was made
   useEffect(() => { wordsNow.current = t; }, [t]);
@@ -137,13 +146,14 @@ export default function World({ base, files = base }: { base: string; files?: st
             const w = wordsNow.current;
             const n = change(map, (s) => (s.skills.includes(i) ? s : { ...s, skills: [...s.skills, i] })).skills.length;
             say(SKILLS[i], n === SKILLS.length ? w.allSkills : `${w.gotSkill}, ${n}/${SKILLS.length}`);
+            if (n === SKILLS.length) celebrate('skills', 2600);
           },
           onBug: (i) => {
             const w = wordsNow.current;
             const n = change(map, (s) => (s.bugs.includes(i) ? s : { ...s, bugs: [...s.bugs, i] })).bugs.length;
             say(`+${POINTS.bug}`, `${w.gotBug}, ${n}/${BUGS}`);
             once('challenge-start-bugs');
-            if (n === BUGS) once('challenge-done-bugs');
+            if (n === BUGS) { once('challenge-done-bugs'); celebrate('bugs'); }
           },
           onHoop: (n, of) => setHoops([n, of]),
           onClock: (s) => { if (watch.current) watch.current.textContent = clock(s); },
@@ -151,7 +161,7 @@ export default function World({ base, files = base }: { base: string; files?: st
             change(map, (o) => ({ ...o, run: o.run === null ? s : Math.min(o.run, s) }));
             setHoops(null);
             setRan(s);
-            setGame(true);
+            celebrate('run', 500);
             once('challenge-done-run');
           },
           onMess: setMessy,
@@ -168,8 +178,8 @@ export default function World({ base, files = base }: { base: string; files?: st
         }, { map, layout, hero: wanted.current, screen: words.current }, take > 0);
       })
       .catch((e) => { console.error(e); if (!gone) setProgress(-1); }); // no WebGL
-    return () => { gone = true; town.current?.dispose(); town.current = null; };
-  }, [files, take, map, change, once, say]);
+    return () => { gone = true; clearTimeout(after.current); town.current?.dispose(); town.current = null; };
+  }, [files, take, map, change, once, say, celebrate]);
 
   useEffect(() => {
     const d = menuBox.current;
@@ -190,7 +200,7 @@ export default function World({ base, files = base }: { base: string; files?: st
   useEffect(() => {
     const d = gameBox.current;
     if (!d) return;
-    if (game && !d.open) d.showModal();
+    if (game && !d.open) { d.showModal(); d.scrollTop = 0; }
     if (!game && d.open) d.close();
     if (!game && playing) canvas.current?.focus();
   }, [game, playing]);
@@ -214,6 +224,7 @@ export default function World({ base, files = base }: { base: string; files?: st
     canvas.current?.focus();
   }, []);
   const run = (on: boolean) => {
+    clearTimeout(after.current);
     setGame(false); setRan(null); setHoops(null);
     if (on) { start(); once('challenge-start-run'); }
     town.current?.run(on);
@@ -223,17 +234,20 @@ export default function World({ base, files = base }: { base: string; files?: st
     if (right) sfx.right(); else sfx.wrong();
     const s = change(map, (o) => ({ ...o, quiz: { ...o.quiz, [id]: right ? (first ? POINTS.quiz : POINTS.second) : 0 } }));
     if (right) say(`+${first ? POINTS.quiz : POINTS.second}`, t.right);
-    if (STOPS.every((q) => s.quiz[q])) once('challenge-done-quiz');
+    if (right && STOPS.every((q) => s.quiz[q])) { once('challenge-done-quiz'); celebrate('quiz'); }
   };
   const share = async () => {
+    once('score-shared');
     const text = t.shareText(points, MOST, title), url = `${SITE}/town`;
     try {
       if (touch && navigator.share) await navigator.share({ text, url });
       else { await navigator.clipboard.writeText(`${text} ${url}`); setCopied(true); setTimeout(() => setCopied(false), 2600); }
     } catch { /* closed without sharing */ }
   };
+  const letter = `mailto:${EMAIL}?subject=${encodeURIComponent(t.mailSubject)}&body=${encodeURIComponent(t.mailBody(points, title))}`;
   const openGame = () => {
-    setRan(null);
+    clearTimeout(after.current);
+    setWon(null);
     setGame(true);
     const k = (points / MOST) * 100;
     if (points) once(k > 75 ? 'score-76-100' : k > 50 ? 'score-51-75' : k > 25 ? 'score-26-50' : 'score-0-25');
@@ -469,13 +483,29 @@ export default function World({ base, files = base }: { base: string; files?: st
 
       <dialog ref={gameBox} className="town-menu town-game" onClose={() => setGame(false)} onClick={(e) => { if (e.target === e.currentTarget) setGame(false); }}>
         <div>
-          <h2>{ran !== null ? `${t.finished} ${clock(ran)}, ${t[medal(map, ran)!].toLowerCase()}` : t.game}</h2>
+          <h2>{!won ? t.game : won !== 'run' ? t.won[won] : ran !== null && `${t.finished} ${clock(ran)}, ${t[medal(map, ran)!].toLowerCase()}`}</h2>
           <div className="town-total">
-            <p><b>{points}</b> {t.of} {MOST} {t.points}</p>
+            <p><b>{points}</b> {t.of} {MOST} {t.points}{won && ` ${t.onMap}`}</p>
             <p>{title}</p>
             <progress value={points} max={MOST} aria-label={t.score} />
           </div>
           {complete(save) && <p>{t.allDone}</p>}
+          {won ? (
+            <>
+              <div className="town-links">
+                <button onClick={share}>{copied ? t.shared : t.share}</button>
+                {won === 'run' && <button onClick={() => run(true)}>{t.again}</button>}
+                <button onClick={() => { setWon(null); gameBox.current?.scrollTo(0, 0); }}>{t.others}</button>
+              </div>
+              <section className="town-invite">
+                <h3>{t.invite}</h3>
+                <p>{t.inviteText}</p>
+                <div className="town-links"><a className="main" href={letter} onClick={() => once('contact-from-game')}>{t.write}</a></div>
+                <span>{EMAIL}</span>
+              </section>
+              <div className="town-links"><button className="plain" onClick={() => setGame(false)}>{t.playOn}</button></div>
+            </>
+          ) : <>
           <ul className="town-tasks">
             <li>
               <h3>{t.quizName}</h3><b>{Object.values(save.quiz).filter(Boolean).length}/{STOPS.length}</b>
@@ -503,6 +533,7 @@ export default function World({ base, files = base }: { base: string; files?: st
             <button onClick={() => { setGame(false); go('contact'); }}>{t.talk}</button>
             <button className="plain" onClick={() => setGame(false)}>{t.close}</button>
           </div>
+          </>}
         </div>
       </dialog>
 
