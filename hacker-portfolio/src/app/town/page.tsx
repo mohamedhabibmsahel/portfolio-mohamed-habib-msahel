@@ -1,11 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import World from '@/components/world/World';
+import { share } from '@/data/share';
+
+const title = 'The 3D town — Mohamed Habib Msahel';
+const description = 'Explore Mohamed Habib Msahel’s apps as a small 3D town: one building per project.';
 
 export const metadata: Metadata = {
-  title: 'The 3D town — Mohamed Habib Msahel',
-  description: 'Explore Mohamed Habib Msahel’s apps as a small 3D town: one building per project.',
+  title,
+  description,
   alternates: { canonical: '/portfolio-mohamed-habib-msahel/town' },
+  ...share('/town', title, description),
 };
 
 export default function Town() {
