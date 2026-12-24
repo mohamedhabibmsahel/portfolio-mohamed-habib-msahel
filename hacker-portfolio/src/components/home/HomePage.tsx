@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { CASE_STUDIES } from '@/data/case-studies';
 import { PROJECTS } from '@/data/portfolio';
-import { ASSETS, EMAIL, FACTS_FR, GITHUB, HOME, LINKEDIN, mailto, type HomeLang } from '@/data/home';
+import { ASSETS, EMAIL, FACTS_FR, GITHUB, HOME, LINKEDIN, WORLD, mailto, type HomeLang } from '@/data/home';
 import Stage from './Stage';
 import '@fontsource-variable/instrument-sans/wdth.css';
 import './home.css';
@@ -136,9 +136,13 @@ export default function HomePage({ lang }: { lang: HomeLang }) {
             <a className="home-email" href={mailto(c)}>{EMAIL}</a>
           </div>
           <footer>
+            <Link className="home-town" href="/town">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`${WORLD}/opening.webp`} alt="" width={1600} height={1000} loading="lazy" />
+              <span>{c.footerTown}</span>
+            </Link>
             <a href={LINKEDIN} target="_blank" rel="noreferrer">LinkedIn</a>
             <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
-            <Link href="/terminal">{c.footerTerminal}</Link>
           </footer>
         </section>
       </main>

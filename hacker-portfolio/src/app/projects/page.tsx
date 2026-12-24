@@ -7,7 +7,7 @@ import '@fontsource-variable/instrument-sans/wdth.css';
 import './projects.css';
 
 /**
- * Server component on purpose. The terminal at /terminal is client-rendered, so a
+ * Server component on purpose. The town at /town is client-rendered, so a
  * crawler sees almost nothing there; these pages are the part of the site a
  * search engine can actually read.
  */

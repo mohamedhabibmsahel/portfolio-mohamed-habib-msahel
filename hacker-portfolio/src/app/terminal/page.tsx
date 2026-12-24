@@ -1,22 +1,20 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import TerminalHome from '@/components/TerminalHome';
 
+const TOWN = '/portfolio-mohamed-habib-msahel/town';
+
+/** The town took the terminal's place; links to the old address still arrive. */
 export const metadata: Metadata = {
-  title: 'HabibOS terminal — Mohamed Habib Msahel',
-  description: 'The interactive terminal version of Mohamed Habib Msahel’s portfolio.',
-  alternates: { canonical: '/portfolio-mohamed-habib-msahel/terminal' },
+  title: 'The 3D town — Mohamed Habib Msahel',
+  robots: { index: false },
+  alternates: { canonical: TOWN },
 };
 
-export default function TerminalPage() {
+export default function TerminalMoved() {
   return (
     <>
-      <TerminalHome />
-      <noscript>
-        <p style={{ padding: 24 }}>
-          The terminal needs JavaScript. <Link href="/">Go to the main site</Link>
-        </p>
-      </noscript>
+      <meta httpEquiv="refresh" content={`0;url=${TOWN}`} />
+      <p style={{ padding: 24 }}><Link href="/town">Open the 3D town</Link></p>
     </>
   );
 }

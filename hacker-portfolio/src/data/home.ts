@@ -13,6 +13,7 @@ export const GITHUB = 'https://github.com/mohamedhabibmsahel';
 
 /** Raw <a href> and <img src> do not get Next's basePath, so it is spelled out. */
 export const ASSETS = '/portfolio-mohamed-habib-msahel/assets';
+export const WORLD = '/portfolio-mohamed-habib-msahel/world';
 
 /** The case studies are in English; these are the few words the French page borrows from them. */
 export const FACTS_FR: Record<string, string> = {
@@ -53,7 +54,7 @@ export interface HomeCopy {
   contactBody: string;
   mailSubject: string;
   mailBody: string;
-  footerTerminal: string;
+  footerTown: string;
 }
 
 export const HOME: Record<HomeLang, HomeCopy> = {
@@ -131,7 +132,7 @@ export const HOME: Record<HomeLang, HomeCopy> = {
     mailSubject: 'Freelance project',
     mailBody:
       'Hello Mohamed Habib,\n\nWhat the app should do:\n\nWho will use it:\n\nDeadline and budget:\n\n',
-    footerTerminal: 'Terminal version',
+    footerTown: 'Explore the 3D town',
   },
   fr: {
     navWork: 'Réalisations',
@@ -207,7 +208,7 @@ export const HOME: Record<HomeLang, HomeCopy> = {
     mailSubject: 'Projet freelance',
     mailBody:
       'Bonjour Mohamed Habib,\n\nCe que l’application doit faire :\n\nQui l’utilisera :\n\nDélai et budget :\n\n',
-    footerTerminal: 'Version terminal',
+    footerTown: 'Explorer la ville 3D',
   },
 };
 

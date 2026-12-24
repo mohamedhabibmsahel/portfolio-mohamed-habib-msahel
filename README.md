@@ -1,6 +1,6 @@
 # Portfolio — Mohamed Habib Msahel
 
-Freelance portfolio with an interactive terminal version at `/terminal`, built with Next.js, deployed to GitHub Pages.
+Freelance portfolio with an explorable 3D town at `/town`, built with Next.js, deployed to GitHub Pages.
 
 **Live:** https://mohamedhabibmsahel.github.io/portfolio-mohamed-habib-msahel/
 
@@ -14,7 +14,8 @@ Next.js (static export) · TypeScript · three.js · Framer Motion · Web Audio 
   The 3D layer is `src/components/home/scenes.ts`: a phone (`devices.ts`) running small
   copies of the apps drawn on a canvas (`screens.ts`), with sample data only.
 - `/projects`: case studies, from `src/data/case-studies.ts`.
-- `/terminal`: the interactive terminal.
+- `/town`: the 3D town. Code in `src/world`, texts in `src/data/town.ts`, models built by
+  the Blender scripts in `blender/` (`pip install bpy`). `/terminal`, its old address, redirects there.
 
 The CVs are printed from `cv/cv-fr.html` and `cv/cv-en.html` with Chrome
 (Print, Save as PDF, no margins) into `public/assets/`.
