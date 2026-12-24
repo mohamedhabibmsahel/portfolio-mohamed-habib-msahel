@@ -984,7 +984,11 @@ export function createWorld(
     } else {
       set('LegL', s * 0.95 * run, 0, 0, k); set('LegR', -s * 0.95 * run, 0, 0, k);
       const wave = !playing && Math.sin(now * 0.9) > 0.2;
-      set('ArmL', -s * 0.85 * run, 0, wave ? 2.15 + Math.sin(now * 9) * 0.28 : 0.1, k);
+      if (wave) {
+        const [from, to] = who.wave;
+        const at = (i: number) => THREE.MathUtils.lerp(from[i], to[i], 0.5 + Math.sin(now * 9) * 0.6);
+        set('ArmL', at(0), at(1), at(2), k * 0.6);
+      } else set('ArmL', -s * 0.85 * run, 0, 0.1, k);
       set('ArmR', s * 0.85 * run - throwing * 1.5, 0, -0.1, k);
       set('Head', Math.sin(now * 1.4) * 0.03, run ? 0 : Math.sin(now * 0.55) * 0.35, face.mood() === 'curious' ? 0.16 : 0, k);
     }

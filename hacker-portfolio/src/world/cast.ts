@@ -50,6 +50,8 @@ export const MAPS: Record<MapId, MapSpec> = {
   },
 };
 
+type Turn = [x: number, y: number, z: number];
+
 export interface HeroSpec {
   model: string;
   /** Throws his ring at a mast, flies with his wings, is suddenly somewhere else, climbs walls, or leaps. */
@@ -58,16 +60,18 @@ export interface HeroSpec {
   reach: number;
   /** How far his head reaches, with room to spare: walls stop him there. */
   girth?: number;
+  /** His left arm at the two ends of a wave, clear of his own head: turns about x, y and z. */
+  wave: [from: Turn, to: Turn];
   /** Pale colours need less light than the black astronaut. */
   shade: number;
 }
 
 export const HEROES: Record<HeroId, HeroSpec> = {
-  astronaut: { model: 'mascot.glb', power: 'ring', reach: 34, shade: 1 },
-  flamingo: { model: 'flamingo.glb', power: 'wings', reach: 48, shade: 0.55 },
-  chameleon: { model: 'chameleon.glb', power: 'warp', reach: 75, shade: 0.55 },
-  octopus: { model: 'octopus.glb', power: 'climb', reach: 34, shade: 0.6, girth: 0.77 },
-  hare: { model: 'hare.glb', power: 'leap', reach: 48, shade: 0.5 },
+  astronaut: { model: 'mascot.glb', power: 'ring', reach: 34, shade: 1, wave: [[0, -0.3, 1.36], [0, -0.3, 1.72]] },
+  flamingo: { model: 'flamingo.glb', power: 'wings', reach: 48, shade: 0.55, wave: [[-1.34, -0.34, 1.65], [-1.24, -0.82, 1.82]] },
+  chameleon: { model: 'chameleon.glb', power: 'warp', reach: 75, shade: 0.55, wave: [[0, -0.3, 1.6], [0, -0.3, 2]] },
+  octopus: { model: 'octopus.glb', power: 'climb', reach: 34, shade: 0.6, girth: 0.77, wave: [[0, -0.3, 0.95], [0, -0.3, 1.35]] },
+  hare: { model: 'hare.glb', power: 'leap', reach: 48, shade: 0.5, wave: [[0, -0.3, 1.55], [0, -0.3, 1.95]] },
 };
 
 /** Skin, darker skin and glow: the chameleon takes the next one every time he teleports. */
