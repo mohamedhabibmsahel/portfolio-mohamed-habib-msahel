@@ -248,6 +248,11 @@ dialog.town-choose { width: min(620px, calc(100vw - 24px)); }
 .town-intro .town-picks legend span { display: none; }
 @media (max-width: 1599px) {
   .has-rooms ~ .town-picks label span { font-size: 0; }
+  .has-rooms ~ .town-picks { gap: 12px; }
+  .has-rooms ~ .town-picks fieldset { flex-wrap: nowrap; gap: 6px; }
+  .has-rooms ~ .town-picks label { min-height: 56px; padding: 5px 12px 5px 5px; gap: 8px; }
+  .has-rooms ~ .town-picks label b { font-size: 14px; line-height: 1.15; }
+  .has-rooms ~ .town-picks img { width: 46px; height: 46px; }
   .town-intro .has-rooms ~ .town-picks legend span { display: inline; margin-left: 10px; font-size: 14px; opacity: .85; }
 }
 .town-aside { grid-area: 1 / 2 / 3; align-self: end; max-height: 100%; box-sizing: border-box; overflow: auto; padding: 20px 22px; border-radius: 22px; background: var(--paper); color: var(--ink); pointer-events: auto; }
@@ -367,5 +372,20 @@ dialog.town-choose { width: min(620px, calc(100vw - 24px)); }
   .town-intro .town-picks label { min-height: 44px; padding: 3px 10px 3px 3px; }
   .town-intro .town-picks img { width: 36px; height: 36px; }
   .town-card { max-width: 46vw; max-height: calc(100dvh - 90px); }
+}
+@media (min-width: 1200px) and (max-height: 820px) {
+  .town-intro .has-rooms h1 { font-size: 42px; margin-bottom: 20px; }
+  .town-intro:has(.has-rooms) { row-gap: 24px; padding-top: 76px; }
+}
+@media (max-height: 480px) {
+  .town-named span { display: none; }
+  .town-named [role=alert] { display: inline; }
+  .town-intro .town-picks { gap: 8px; }
+  .town-intro .town-picks fieldset { flex-wrap: nowrap; gap: 6px; }
+  .town-intro .town-picks b { font-size: 13px; line-height: 1.1; }
+  .town-intro .town-picks label { gap: 7px; padding-right: 8px; }
+  .town.is-playing .town-offer { left: auto; right: 14px; transform: none; max-width: 48vw; padding: 8px 10px; font-size: 15px; }
+  .town:has(.town-offer) .town-card { top: 72px; max-height: calc(100dvh - 90px); }
+  .town:has(.town-offer) .town-toast { top: 200px; }
 }
 @media (prefers-reduced-motion: reduce) { .town-card, .town-toast, .town-craft { animation: none; } }
