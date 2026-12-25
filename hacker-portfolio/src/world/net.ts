@@ -2,8 +2,8 @@
  * Rooms where players see each other: one Firebase list of who is there, and one of
  * where they are. Everything a player wrote is removed as soon as they disconnect.
  */
-import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { browserLocalPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth, signInAnonymously } from 'firebase/auth';
+import { initializeApp } from 'firebase/app';
+import { browserLocalPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth, signInAnonymously, type Auth } from 'firebase/auth';
 import {
   connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, onChildAdded, onChildChanged, onDisconnect, onValue, ref, remove,
   serverTimestamp, set, update, type Database,
@@ -51,25 +51,33 @@ export interface RoomHooks {
 const SEATS = 8; // in a room, which keeps a busy day inside the free traffic
 const ROOMS = 9; // for each map
 
-let app: FirebaseApp | undefined;
+let auth: Auth | undefined;
 let db: Database;
-let uid: Promise<string>;
+let uid: Promise<string> | undefined;
 let seat: Promise<number> | undefined;
 let users = 0; // rooms in use; the connection is closed when there are none
 
-function connect() {
-  if (!app) {
-    app = initializeApp(LIVE!);
-    const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+async function signIn() {
+  if (!auth) {
+    const app = initializeApp(LIVE!);
+    auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
     db = getDatabase(app);
     if (EMULATED) {
       connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       connectDatabaseEmulator(db, '127.0.0.1', 9000);
     }
-    uid = signInAnonymously(auth).then((c) => c.user.uid);
-    uid.catch(() => { app = undefined; });
   }
-  return uid;
+  return (await signInAnonymously(auth)).user.uid;
+}
+
+function connect() {
+  // One tab after the other: two new ones at once would each make an ID,
+  // and the browser would then keep only the second for both.
+  if (uid) return uid;
+  const one = (async (): Promise<string> => (navigator.locks ? await navigator.locks.request('habib-town-sign-in', signIn) : signIn()))();
+  uid = one;
+  one.catch(() => { uid = undefined; });
+  return one;
 }
 
 /** The same browser keeps its ID, and every further tab in it gets one of its own. */
