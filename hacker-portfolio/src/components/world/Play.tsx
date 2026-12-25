@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PLAY } from '@/data/town';
+import { PLAY, ROOMS } from '@/data/town';
 import type { HomeLang } from '@/data/home';
 import { REACTIONS } from '@/world/others';
 import type { Kind } from '@/world/games';
@@ -9,21 +9,44 @@ type Games = ReturnType<typeof usePlay>;
 export const time = (tenths: number) => `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
 
 /** What is on screen during a game: the invitation, the countdown, the clock and the result. */
-export function PlayHud({ g, lang, touch, racing, onHow }: { g: Games; lang: HomeLang; touch: boolean; racing: boolean; onHow: (kind: Kind) => void }) {
+export function PlayHud({ g, lang, touch, racing, host, kind, plays, invited, onHow, onAlone, onJoin, onRoom, onInvite }: {
+  g: Games; lang: HomeLang; touch: boolean; racing: boolean;
+  /** The name of whoever starts the games here, and the game they have chosen. */
+  host: string | null; kind: Kind; plays: boolean; invited: boolean;
+  onHow: (kind: Kind) => void; onAlone: () => void; onJoin: () => void; onRoom: () => void; onInvite: () => void;
+}) {
   const t = PLAY[lang];
-  const { game, hud, over, offer, table, role } = g;
+  const s = ROOMS[lang];
+  const { game, hud, over, offer, others, table, role } = g;
+  const few = !g.enough(kind);
   const alone = game?.kind === 'hide' && table.length < 2;
   const mine = table.find((s) => s.me);
   const won = table.length > 1 && (game?.kind === 'hide' ? (mine?.hunter ? table[0].me : !mine?.found) : table.every((s) => s.done) && table[0].me);
   const line = (s: Score) => (game?.kind !== 'hide' ? value(s.n) : s.hunter ? t.found(s.n) : s.found ? t.hidden(s.n) : t.never);
-  const value = (n: number) => (game?.kind === 'race' ? (n ? time(n) : t.notDone) : game?.kind === 'tag' ? t.free(n) : t.stars(n));
+  const value = (n: number, k = game?.kind) => (k === 'race' ? (n ? time(n) : t.notDone) : k === 'tag' ? t.free(n) : t.stars(n));
   return (
     <>
       {offer && !hud && (
         <div className="town-offer" role="status">
           <p><b>{t.names[offer.kind]}</b> {t.offer}</p>
-          <button className="main" onClick={() => g.join(offer)}>{t.play}</button>
+          <button className="main" onClick={onJoin}>{t.play}</button>
           <button onClick={g.refuse}>{t.no}</button>
+        </div>
+      )}
+      {others && !hud && !racing && (
+        <div className="town-offer" role="status">
+          <p><b>{t.names[others.kind]}</b> {others.soon ? s.begins : s.wait(others.left)}</p>
+          {g.reigns && <button onClick={g.end}>{s.endAll}</button>}
+        </div>
+      )}
+      {others && !others.soon && !hud && !racing && others.table.length > 0 && over === null && (
+        <ol className="town-live">{others.table.slice(0, 4).map((p) => <li key={p.key}><bdi>{p.name}</bdi> <b>{others.kind === 'rush' ? p.n : others.kind === 'hide' ? (p.hunter ? s.hunter : p.found ? s.found : s.hides) : p.done ? value(p.n, others.kind) : t.running}</b></li>)}</ol>
+      )}
+      {plays && host !== null && !g.busy && !hud && !racing && over === null && (
+        <div className="town-offer" role="status">
+          <p><b>{t.names[kind]}</b> {!g.reigns ? s.hostStarts(host) : few ? t.needs : s.yours}</p>
+          {g.reigns && (few ? <button className="main" onClick={onInvite}>{invited ? s.copied : t.invite}</button> : <button className="main" onClick={() => onHow(kind)}>{s.start}</button>)}
+          <button onClick={onRoom}>{g.reigns ? t.change : s.room}</button>
         </div>
       )}
       {game && hud?.phase === 'wait' && (
@@ -47,9 +70,11 @@ export function PlayHud({ g, lang, touch, racing, onHow }: { g: Games; lang: Hom
             <ol>{table.map((s) => <li key={s.key} className={s.me ? 'is-me' : ''}><bdi>{s.name}</bdi> <b>{s.done || game.kind === 'rush' ? line(s) : t.running}</b></li>)}</ol>
           ) : <p className={alone ? '' : 'town-big'}>{alone ? t.alone : value(over)}</p>}
           <div className="town-links">
-            <button className="main" onClick={() => onHow(game.kind)}>{t.again}</button>
+            {!game.by ? <button className="main" onClick={onAlone}>{t.again}</button> : g.reigns && <button className="main" disabled={g.busy || !g.enough(game.kind)} onClick={() => onHow(game.kind)}>{t.again}</button>}
+            {!!game.by && g.reigns && <button onClick={onRoom}>{s.another}</button>}
             <button onClick={g.stop}>{t.close}</button>
           </div>
+          {!!game.by && <p className="town-small">{g.busy ? s.goingOn(t.names[game.kind]) : !g.reigns ? s.hostStarts(host ?? '') : g.enough(game.kind) ? '' : t.needs}</p>}
         </section>
       )}
     </>
@@ -57,8 +82,8 @@ export function PlayHud({ g, lang, touch, racing, onHow }: { g: Games; lang: Hom
 }
 
 /** The games to choose from, in the list of challenges. */
-export function PlayList({ lang, best, together, daily, onStart, onPlayers }: {
-  lang: HomeLang; best: number; together: boolean; daily: { where: string; found: boolean; here: boolean; streak: number }; onStart: (kind: Kind) => void; onPlayers: (() => void) | null;
+export function PlayList({ lang, best, daily, onAlone, onPlayers }: {
+  lang: HomeLang; best: number; daily: { where: string; found: boolean; here: boolean; streak: number }; onAlone: () => void; onPlayers: (() => void) | null;
 }) {
   const t = PLAY[lang];
   return (
@@ -68,15 +93,15 @@ export function PlayList({ lang, best, together, daily, onStart, onPlayers }: {
         <li>
           <h3>{t.names.rush}</h3><b>{best ? `${t.best} ${best}` : ''}</b>
           <p>{t.about.rush}</p>
-          <div className="town-links"><button className="main" onClick={() => onStart('rush')}>{t.play}</button></div>
+          <div className="town-links"><button className="main" onClick={onAlone}>{t.play}</button></div>
         </li>
-        {onPlayers && (['hide', 'race', 'tag'] as const).map((k) => (
-          <li key={k}>
-            <h3>{t.names[k]}</h3><b />
-            <p>{t.about[k]}{!together && ` ${t.needs}`}</p>
-            <div className="town-links">{together ? <button className="main" onClick={() => onStart(k)}>{t.play}</button> : <button onClick={onPlayers}>{t.invite}</button>}</div>
+        {onPlayers && (
+          <li>
+            <h3>{ROOMS[lang].together}</h3><b />
+            <p>{ROOMS[lang].togetherAbout}</p>
+            <div className="town-links"><button className="main" onClick={onPlayers}>{ROOMS[lang].title}</button></div>
           </li>
-        ))}
+        )}
         <li>
           <h3>{t.star}</h3><b>{daily.streak > 1 ? t.streak(daily.streak) : ''}</b>
           <p>{daily.found ? t.starFound : daily.here ? t.starHere : t.starOn(daily.where)}</p>

@@ -67,6 +67,30 @@ export const UI = {
   },
 } as const;
 
+/** The list of rooms, and the part of the host. */
+export const ROOMS = {
+  en: {
+    title: 'Rooms', play: 'Play with others', none: 'Nobody is playing right now. Start a room and send a friend the link.', loading: 'Looking for rooms…',
+    quick: 'Quick play', make: 'New room', create: 'Create the room', back: 'Back', enter: 'Join', withCode: 'Code', full: 'Full', here: 'You are here',
+    haveCode: 'Have a code from a friend?', locked: 'This room is private. Ask its host for the code.', noRoom: 'There is no room with this code.', wrongCode: 'This is not the code of this room.',
+    of: (who: string) => `${who}’s room`, waiting: 'Waiting to start', playing: 'Game going on', onMap: (map: string) => `It opens on the map you have chosen: ${map}.`,
+    game: 'Game', from: (n: number) => (n > 1 ? `${n} to 8 players` : '1 to 8 players'), who: 'Who can join', open: 'Open to all', openAbout: 'Anyone can join from the list', private: 'Private', privateAbout: 'Only with your code',
+    host: 'host', visits: 'looking around', hostStarts: (who: string) => `${who} starts the game.`, yours: 'You are the host.', start: 'Start', endAll: 'End the game', another: 'Another game', others: 'Other rooms', room: 'Room', copied: 'Link copied',
+    goingOn: (game: string) => `${game} is going on.`, begins: 'is about to start. You play in the next one.', wait: (s: number) => `is going on. You play in the next one, in ${s} s at most.`, hunter: 'hunter', found: 'found', hides: 'hiding',
+    together: 'Games with others', togetherAbout: 'Prop hunt, race, tag and star rush, for up to eight players.', yourRoom: 'Join your friend',
+  },
+  fr: {
+    title: 'Salles', play: 'Jouer à plusieurs', none: 'Personne ne joue pour l’instant. Ouvrez une salle et envoyez le lien à un ami.', loading: 'Recherche des salles…',
+    quick: 'Partie rapide', make: 'Nouvelle salle', create: 'Créer la salle', back: 'Retour', enter: 'Entrer', withCode: 'Code', full: 'Complet', here: 'Vous y êtes',
+    haveCode: 'Un ami vous a donné un code ?', locked: 'Cette salle est privée. Demandez le code à son hôte.', noRoom: 'Aucune salle n’a ce code.', wrongCode: 'Ce n’est pas le code de cette salle.',
+    of: (who: string) => `Salle de ${who}`, waiting: 'En attente', playing: 'Partie en cours', onMap: (map: string) => `Elle s’ouvre sur la carte que vous avez choisie : ${map}.`,
+    game: 'Jeu', from: (n: number) => (n > 1 ? `de ${n} à 8 joueurs` : 'de 1 à 8 joueurs'), who: 'Qui peut entrer', open: 'Ouverte à tous', openAbout: 'On y entre depuis la liste', private: 'Privée', privateAbout: 'Seulement avec votre code',
+    host: 'hôte', visits: 'en visite', hostStarts: (who: string) => `${who} lance la partie.`, yours: 'Vous êtes l’hôte.', start: 'Lancer', endAll: 'Arrêter la partie', another: 'Autre jeu', others: 'Autres salles', room: 'Salle', copied: 'Lien copié',
+    goingOn: (game: string) => `Partie en cours : ${game}.`, begins: 'va commencer. Vous jouerez la prochaine.', wait: (s: number) => `est en cours. Vous jouerez la prochaine, dans ${s} s au plus.`, hunter: 'chasseur', found: 'trouvé', hides: 'se cache',
+    together: 'Jeux à plusieurs', togetherAbout: 'Cache-objets, course, chat et pluie d’étoiles, jusqu’à huit joueurs.', yourRoom: 'Rejoindre votre ami',
+  },
+} as const;
+
 /** Meeting other players. */
 export const ROOM = {
   en: {
@@ -87,10 +111,10 @@ export const ROOM = {
     joining: 'Recherche d’autres joueurs…', lost: 'Connexion perdue. Elle revient toute seule, et vous pouvez continuer à jouer.', off: 'Impossible de joindre les autres joueurs pour le moment. Vous pouvez jouer en solo.',
     full: 'Toutes les salles de cette carte sont pleines. Jouez en solo, ou réessayez dans un instant.',
     alone: 'Il n’y a que vous pour l’instant. Envoyez le lien à un ami et vous vous retrouverez sur cette carte.', count: (n: number) => `${n} joueurs sont sur cette carte, vous compris.`,
-    invite: 'Copier un lien pour un ami', copied: 'Lien copié', inviteText: 'Viens me retrouver dans cette ville 3D :', missing: 'Aucun salon privé n’a ce code. Il a peut-être été remplacé par un nouveau.', fullPrivate: 'Ce salon privé est plein. Il accueille huit joueurs.',
-    private: 'Salon privé', privateAbout: 'Jouez seulement avec les personnes que vous invitez.', make: 'Créer un salon privé', makeAbout: 'Il faut un compte Google pour le créer. Vos amis entrent avec le lien ou le code, sans compte.',
-    code: 'Code du salon', join: 'Entrer', badCode: 'Un code a six lettres ou chiffres.', here: 'Vous êtes dans un salon privé. Envoyez le lien, ou donnez ce code à vos amis :', leaveRoom: 'Quitter le salon privé', renew: 'Nouveau code', renewAbout: 'Un nouveau code ferme l’ancien salon.', busy: 'Un instant…',
-    made: 'Salon privé', roomFailed: 'Le salon n’a pas pu être créé. Réessayez, s’il vous plaît.', blocked: 'Votre navigateur a bloqué la fenêtre Google. Autorisez les pop-ups pour ce site et réessayez.', signNote: 'Seul Mohamed peut voir le nom et l’adresse e-mail de votre compte Google. Vous pouvez les supprimer dans Défis, Top 10.',
+    invite: 'Copier un lien pour un ami', copied: 'Lien copié', inviteText: 'Viens me retrouver dans cette ville 3D :', missing: 'Aucune salle privée n’a ce code. Il a peut-être été remplacé par un nouveau.', fullPrivate: 'Cette salle privée est pleine. Elle accueille huit joueurs.',
+    private: 'Salle privée', privateAbout: 'Jouez seulement avec les personnes que vous invitez.', make: 'Créer une salle privée', makeAbout: 'Il faut un compte Google pour le créer. Vos amis entrent avec le lien ou le code, sans compte.',
+    code: 'Code de la salle', join: 'Entrer', badCode: 'Un code a six lettres ou chiffres.', here: 'Vous êtes dans une salle privée. Envoyez le lien, ou donnez ce code à vos amis :', leaveRoom: 'Quitter la salle privée', renew: 'Nouveau code', renewAbout: 'Un nouveau code ferme l’ancienne salle.', busy: 'Un instant…',
+    made: 'Salle privée', roomFailed: 'La salle n’a pas pu être créée. Réessayez, s’il vous plaît.', blocked: 'Votre navigateur a bloqué la fenêtre Google. Autorisez les pop-ups pour ce site et réessayez.', signNote: 'Seul Mohamed peut voir le nom et l’adresse e-mail de votre compte Google. Vous pouvez les supprimer dans Défis, Top 10.',
     wave: 'Saluer', waveKey: 'saluer les autres', came: 'est là aussi', yours: 'c’est vous, pour les autres joueurs',
   },
 } as const;
