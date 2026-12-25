@@ -4,7 +4,7 @@
       "$room": {
         ".read": "auth != null",
         "$key": {
-          ".write": "auth != null && $key.beginsWith(auth.uid + '-') && $key.length === auth.uid.length + 2 && $room.matches(/^(town|moon|desk|reef)-[1-9]$/)",
+          ".write": "auth != null && $key.beginsWith(auth.uid + '-') && $key.length === auth.uid.length + 2 && (!newData.exists() || $room.matches(/^(town|moon|desk|reef)-[1-9]$/) || ($room.matches(/^[2-9A-Z]{6}_(town|moon|desk|reef)$/) && root.child('private').child($room.replace('_town', '').replace('_moon', '').replace('_desk', '').replace('_reef', '')).exists()))",
           ".validate": "newData.hasChildren(['name', 'hero', 'at'])",
           "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16 && !newData.val().matches(/[<>:@#.\\/]/)" },
           "hero": { ".validate": "newData.isString() && newData.val().matches(/^[a-z]{1,12}$/)" },
@@ -17,9 +17,51 @@
       "$room": {
         ".read": "auth != null",
         "$key": {
-          ".write": "auth != null && $key.beginsWith(auth.uid + '-') && $key.length === auth.uid.length + 2 && $room.matches(/^(town|moon|desk|reef)-[1-9]$/)",
+          ".write": "auth != null && $key.beginsWith(auth.uid + '-') && $key.length === auth.uid.length + 2 && (!newData.exists() || $room.matches(/^(town|moon|desk|reef)-[1-9]$/) || ($room.matches(/^[2-9A-Z]{6}_(town|moon|desk|reef)$/) && root.child('private').child($room.replace('_town', '').replace('_moon', '').replace('_desk', '').replace('_reef', '')).exists()))",
           ".validate": "newData.isString() && newData.val().length <= 28 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,-?[0-9]+,-?[0-9]+,[0-9]$/)"
         }
+      }
+    },
+    "private": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email_verified === true && $code.matches(/^[2-9A-Z]{6}$/) && ((!data.exists() && newData.child('owner').val() === auth.uid && newData.parent().parent().child('owners').child(auth.uid).val() === $code) || (data.child('owner').val() === auth.uid && !newData.exists()))",
+        ".validate": "newData.hasChildren(['owner', 'at'])",
+        "owner": { ".validate": "newData.val() === auth.uid" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "owners": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.token.email_verified === true && auth.uid === $uid && (!data.exists() || data.val() === newData.val() || !newData.parent().parent().child('private').child(data.val()).exists())",
+        ".validate": "newData.isString() && newData.parent().parent().child('private').child(newData.val()).child('owner').val() === auth.uid"
+      }
+    },
+    "scores": {
+      ".read": "query.orderByChild === 'points' && query.limitToLast <= 10",
+      ".indexOn": ["points"],
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && auth.token.email_verified === true",
+        ".validate": "newData.hasChildren(['name', 'hero', 'points', 'at'])",
+        "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16 && !newData.val().matches(/[<>:@#.\\/]/)" },
+        "hero": { ".validate": "newData.isString() && newData.val().matches(/^[a-z]{1,12}$/)" },
+        "points": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 6000 && newData.val() % 5 === 0" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "contacts": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && auth.token.email_verified === true",
+        ".validate": "newData.hasChildren(['name', 'email', 'points', 'lang', 'at'])",
+        "name": { ".validate": "newData.isString() && newData.val().length <= 80" },
+        "email": { ".validate": "newData.val() === auth.token.email" },
+        "points": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 6000" },
+        "lang": { ".validate": "newData.val() === 'en' || newData.val() === 'fr'" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
       }
     }
   }

@@ -7,10 +7,11 @@ import { HEROES, MAPS, type HeroId, type MapId } from '@/world/cast';
 import { BUGS, medals } from '@/world/hunt';
 import type { Screen } from '@/world/desk';
 import type { World as Town } from '@/world/engine';
-import { cleanName, NAME_MAX } from '@/world/names';
+import { cleanName, NAME_MAX, readCode } from '@/world/names';
 import { sfx } from '@/world/sfx';
 import { track } from '@/lib/visits';
 import { clock, complete, EMPTY, keep, load, medal, MOST, POINTS, rank, score, STOPS, type Save } from './game';
+import Board from './Board';
 import Party from './Party';
 import Quiz from './Quiz';
 import { useRoom } from './useRoom';
@@ -83,6 +84,7 @@ export default function World({ base, files = base }: { base: string; files?: st
   const skills = save.skills;
   const points = score(map, save);
   const title = t.ranks[rank(points)];
+  const total = (Object.keys(MAPS) as MapId[]).reduce((n, id) => n + score(id, saves[id] ?? EMPTY), 0);
 
   /** Counts something once, by a fixed name. */
   const once = useCallback((what: string) => { if (!said.current.has(what)) { said.current.add(what); track(what); } }, []);
@@ -115,8 +117,9 @@ export default function World({ base, files = base }: { base: string; files?: st
     latest.current = load();
     setSaves(latest.current);
     try { setPlayer(cleanName(localStorage.getItem('habibName') ?? '')); } catch { /* storage blocked */ }
-    const room = new URLSearchParams(location.search).get('room')?.match(/^(town|moon|desk|reef)-[1-9]$/);
-    if (room && LIVE) { setFriend(room[0]); setMap(room[1] as MapId); }
+    const asked = new URLSearchParams(location.search);
+    const code = asked.get('room') ?? '', open = code.match(/^(town|moon|desk|reef)-[1-9]$/), on = open?.[1] ?? asked.get('map') ?? '';
+    if (LIVE && (open || readCode(code))) { setFriend(open ? code : readCode(code)); if (on in MAPS) setMap(on as MapId); }
     if (saved === 'fr' || (!saved && navigator.language.startsWith('fr'))) setLang('fr');
      
   }, []);
@@ -225,6 +228,7 @@ export default function World({ base, files = base }: { base: string; files?: st
     onMeet: (p) => { if (p.name) say(p.name, r.came); },
     onEnter: (tag) => say(`${cleanName(player) || r.guest} #${tag}`, r.yours),
   });
+  const code = friend && readCode(friend); // of the private room, when that is where we are
   const met = players.length > 1;
   useEffect(() => { if (met) once('met-player'); }, [met, once]);
   /** Keeps a name, or says that it can't be used. */
@@ -243,7 +247,7 @@ export default function World({ base, files = base }: { base: string; files?: st
   const invite = async () => {
     if (!room) return;
     once('friend-invited');
-    const url = `${SITE}/town?room=${room.id}`;
+    const url = code ? `${SITE}/town?room=${code}&map=${map}` : `${SITE}/town?room=${room.id}`;
     try {
       if (touch && navigator.share) await navigator.share({ text: r.inviteText, url });
       else { await navigator.clipboard.writeText(url); setInvited(true); setTimeout(() => setInvited(false), 2600); }
@@ -339,6 +343,7 @@ export default function World({ base, files = base }: { base: string; files?: st
   const hints = touch
     ? [['Stick', fr ? 'courir' : 'run'], [t.jump, me.jump], [me.go, t.orTap], [t.drag, t.look]]
     : [[fr ? 'ZQSD' : 'WASD', t.run], [fr ? 'Espace' : 'Space', me.jump], ['E', me.goHint], [t.drag, t.look]];
+  const board = game && LIVE && <Board lang={lang} files={files} name={cleanName(player) || r.guest} hero={hero} points={total} onCount={once} />;
   const picker = (where: string) => (
     <div className="town-picks">
       <fieldset>
@@ -549,7 +554,7 @@ export default function World({ base, files = base }: { base: string; files?: st
       </dialog>
 
       <Party open={party} onClose={() => setParty(false)} lang={lang} files={files} link={link} players={players} hidden={hidden} onHide={hide} onRetry={retry}
-        name={cleanName(player) || r.guest} onName={rename} onInvite={invite} invited={invited} onWave={() => town.current?.wave()} />
+        name={cleanName(player) || r.guest} onName={rename} code={code} onRoom={(c) => { setFriend(c); if (c) once('private-room'); }} onInvite={invite} invited={invited} onWave={() => town.current?.wave()} />
 
       <dialog ref={gameBox} className="town-menu town-game" onClose={() => setGame(false)} onClick={(e) => { if (e.target === e.currentTarget) setGame(false); }}>
         <div>
@@ -573,6 +578,7 @@ export default function World({ base, files = base }: { base: string; files?: st
                 <div className="town-links"><a className="main" href={letter} onClick={() => once('contact-from-game')}>{t.write}</a></div>
                 <span>{EMAIL}</span>
               </section>
+              {board}
               <div className="town-links"><button className="plain" onClick={() => setGame(false)}>{t.playOn}</button></div>
             </>
           ) : <>
@@ -598,6 +604,7 @@ export default function World({ base, files = base }: { base: string; files?: st
             </li>
           </ul>
           <p>{t.newMap}</p>
+          {board}
           <div className="town-links">
             {points > 0 && <button onClick={share}>{copied ? t.shared : t.share}</button>}
             <button onClick={() => { setGame(false); go('contact'); }}>{t.talk}</button>

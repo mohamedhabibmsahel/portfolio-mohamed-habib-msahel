@@ -10,7 +10,7 @@ import {
 } from 'firebase/database';
 import { EMULATED, LIVE } from '@/data/live';
 import { HEROES, type HeroId, type MapId } from './cast';
-import { cleanName, tagOf } from './names';
+import { cleanName, readCode, tagOf } from './names';
 
 export interface Player { key: string; tag: string; name: string; hero: HeroId; me: boolean }
 
@@ -28,6 +28,8 @@ export interface RoomHooks {
   onPlayers(list: Player[]): void;
   onMove(key: string, at: string): void;
   onLink(up: boolean): void;
+  /** The private room was closed by whoever made it. */
+  onClosed(): void;
 }
 
 const SEATS = 8; // in a room, which keeps a busy day inside the free traffic
@@ -70,21 +72,26 @@ function tab() {
   })());
 }
 
-/** Enters `wanted` if it has a free place, or the first room of the map that does. Null when all are full. */
-export async function join(map: MapId, wanted: string | null, me: { name: string; hero: HeroId }, hooks: RoomHooks): Promise<Room | null> {
+/**
+ * Enters `wanted` if it has a free place, or the first public room of the map that does.
+ * When `wanted` is the code of a private room it is that one or none.
+ */
+export async function join(map: MapId, wanted: string | null, me: { name: string; hero: HeroId }, hooks: RoomHooks): Promise<Room | 'full' | 'missing'> {
   users++;
   try {
     const [id, n] = await Promise.all([connect(), tab()]);
     goOnline(db);
     const key = `${id}-${n}`;
-    const all = Array.from({ length: ROOMS }, (_, i) => `${map}-${i + 1}`);
+    const code = wanted && readCode(wanted);
+    if (code && !(await get(ref(db, `private/${code}`))).exists()) { release(); return 'missing'; }
+    const all = code ? [`${code}_${map}`] : Array.from({ length: ROOMS }, (_, i) => `${map}-${i + 1}`);
     let room: string | null = null;
     for (const r of wanted && all.includes(wanted) ? [wanted, ...all.filter((x) => x !== wanted)] : all) {
       const there = (await get(ref(db, `rooms/${r}`))).val() ?? {};
       delete there[key];
       if (Object.keys(there).length < SEATS) { room = r; break; }
     }
-    if (!room) { release(); return null; }
+    if (!room) { release(); return 'full'; }
 
     const who = ref(db, `rooms/${room}/${key}`), where = ref(db, `moves/${room}/${key}`);
     const now = { ...me };
@@ -112,6 +119,7 @@ export async function join(map: MapId, wanted: string | null, me: { name: string
           })));
       }),
     ];
+    if (code) offs.push(onValue(ref(db, `private/${code}`), (s) => { if (!s.exists() && !gone) hooks.onClosed(); }));
     const heard = (s: { key: string | null; val(): unknown }) => { if (s.key && s.key !== key) hooks.onMove(s.key, String(s.val())); };
     offs.push(onChildAdded(ref(db, `moves/${room}`), heard), onChildChanged(ref(db, `moves/${room}`), heard));
 

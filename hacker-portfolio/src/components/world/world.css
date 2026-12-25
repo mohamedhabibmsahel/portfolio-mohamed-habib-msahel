@@ -168,6 +168,30 @@ dialog.town-choose { width: min(620px, calc(100vw - 24px)); }
 
 .town-pads > div:last-child { position: relative; }
 .town .town-pads .town-hello { position: absolute; right: 0; bottom: 94px; width: auto; height: 44px; padding: 0 16px; border-radius: 12px; }
+.town-private { margin: 0 0 20px; padding: 16px 18px; border-radius: 16px; background: #f1e7d5; }
+.town-private h3 { margin: 0 0 4px; font-size: 19px; }
+.town-private output { display: block; margin: 0 0 14px; font-size: 38px; line-height: 1.1; font-weight: 600; letter-spacing: .12em; color: var(--ink); user-select: all; -webkit-user-select: all; }
+.town-party .town-private form { margin: 0 0 14px; }
+.town-party .town-private input { background: var(--paper); text-transform: uppercase; letter-spacing: .08em; }
+.town .town-private .town-make { min-height: 44px; padding: 0 16px; border-radius: 12px; background: #16305e; color: #fff; }
+.town .town-private .town-make:hover { background: #1f427e; }
+.town-party [role=alert] { color: var(--red); margin: 10px 0 0; }
+.town-board { margin: 18px 0; }
+.town-board h3 { font-size: 22px; }
+.town-menu .town-board ol { list-style: none; margin: 0 0 14px; padding: 0; }
+.town-board li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 10px; border-radius: 10px; }
+.town-board li:nth-child(odd) { background: #f1e7d5; }
+.town-board li.is-me { background: #ffd58a; }
+.town-board li span { width: 22px; font-variant-numeric: tabular-nums; }
+.town-board li img { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
+.town-board bdi { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.town-board small { color: var(--soft); font-size: 14px; font-weight: 500; }
+.town-board b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.town-tick { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 0; margin-bottom: 8px; cursor: pointer; }
+.town-tick input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--red); }
+.town-menu .town-small { margin: 12px 0 0; font-size: 14px; line-height: 1.45; }
+.town-menu .town-said { margin: 10px 0 0; color: var(--ink); font-weight: 600; }
+.town-said:empty { display: none; }
 .town-names { isolation: isolate; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .town-names bdi { position: absolute; left: 0; top: 0; padding: 3px 11px; border-radius: 9px; background: #1f6fb5; color: #fff; font-size: 16px; font-weight: 600; line-height: 1.3; white-space: nowrap; transform-origin: 0 0; will-change: transform; }
 .town-named { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 16px; }

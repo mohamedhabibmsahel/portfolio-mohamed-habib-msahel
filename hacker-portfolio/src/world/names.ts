@@ -12,9 +12,16 @@ export function cleanName(raw: string) {
   return RUDE.test(bare) || RUDE.test(bare.replace(/[0134578]/g, (d) => LOOKS[d])) ? '' : name;
 }
 
+// nothing that reads as something else
+const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+/** The code of a private room, hard to guess. */
+export const newCode = () => [...crypto.getRandomValues(new Uint32Array(6))].map((n) => ABC[n % ABC.length]).join('');
+/** A code as somebody typed it, or null when it can't be one. */
+export const readCode = (raw: string) => raw.toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^[2-9A-Z]{6}$/)?.[0] ?? null;
+
 /** Worked out from the player's key, so that nobody can take another player's ID. */
 export function tagOf(key: string) {
-  const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // nothing that reads as something else
   let h = 2166136261;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
   h >>>= 0;

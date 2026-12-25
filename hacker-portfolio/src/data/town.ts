@@ -75,7 +75,11 @@ export const ROOM = {
     joining: 'Looking for other players…', lost: 'Connection lost. It comes back by itself, and you can keep playing.', off: 'Other players can’t be reached right now. You can still play alone.',
     full: 'Every room on this map is full. You can play alone, or try again in a moment.',
     alone: 'You are the first one here. Send a friend the link and you will meet on this map.', count: (n: number) => `${n} players are on this map, including you.`,
-    invite: 'Copy a link for a friend', copied: 'Link copied', inviteText: 'Come and meet me in this 3D town:', wave: 'Wave', waveKey: 'wave to others', came: 'is here too', yours: 'is you, for the other players',
+    invite: 'Copy a link for a friend', copied: 'Link copied', inviteText: 'Come and meet me in this 3D town:', missing: 'There is no private room with this code. It may have been replaced by a new one.', fullPrivate: 'This private room is full. Eight players fit in it.',
+    private: 'Private room', privateAbout: 'Play only with the people you invite.', make: 'Create a private room', makeAbout: 'Creating one needs a Google account. Your friends join with the link or the code, without an account.',
+    code: 'Room code', join: 'Join', badCode: 'A code has six letters or digits.', here: 'You are in a private room. Send the link, or tell your friends this code:', leaveRoom: 'Leave the private room', renew: 'New code', renewAbout: 'A new code closes the old room.', busy: 'One moment…',
+    made: 'Private room', roomFailed: 'The room could not be created. Please try again.', blocked: 'Your browser blocked the Google window. Allow pop-ups for this site and try again.', signNote: 'Only Mohamed can see the name and email address of your Google account. You can delete them under Challenges, Top 10.',
+    wave: 'Wave', waveKey: 'wave to others', came: 'is here too', yours: 'is you, for the other players',
   },
   fr: {
     name: 'Votre nom dans le jeu', guest: 'Invité', seen: 'Les autres joueurs de votre carte le voient.', badName: 'Choisissez un autre nom, s’il vous plaît.', save: 'Enregistrer',
@@ -83,7 +87,31 @@ export const ROOM = {
     joining: 'Recherche d’autres joueurs…', lost: 'Connexion perdue. Elle revient toute seule, et vous pouvez continuer à jouer.', off: 'Impossible de joindre les autres joueurs pour le moment. Vous pouvez jouer en solo.',
     full: 'Toutes les salles de cette carte sont pleines. Jouez en solo, ou réessayez dans un instant.',
     alone: 'Il n’y a que vous pour l’instant. Envoyez le lien à un ami et vous vous retrouverez sur cette carte.', count: (n: number) => `${n} joueurs sont sur cette carte, vous compris.`,
-    invite: 'Copier un lien pour un ami', copied: 'Lien copié', inviteText: 'Viens me retrouver dans cette ville 3D :', wave: 'Saluer', waveKey: 'saluer les autres', came: 'est là aussi', yours: 'c’est vous, pour les autres joueurs',
+    invite: 'Copier un lien pour un ami', copied: 'Lien copié', inviteText: 'Viens me retrouver dans cette ville 3D :', missing: 'Aucun salon privé n’a ce code. Il a peut-être été remplacé par un nouveau.', fullPrivate: 'Ce salon privé est plein. Il accueille huit joueurs.',
+    private: 'Salon privé', privateAbout: 'Jouez seulement avec les personnes que vous invitez.', make: 'Créer un salon privé', makeAbout: 'Il faut un compte Google pour le créer. Vos amis entrent avec le lien ou le code, sans compte.',
+    code: 'Code du salon', join: 'Entrer', badCode: 'Un code a six lettres ou chiffres.', here: 'Vous êtes dans un salon privé. Envoyez le lien, ou donnez ce code à vos amis :', leaveRoom: 'Quitter le salon privé', renew: 'Nouveau code', renewAbout: 'Un nouveau code ferme l’ancien salon.', busy: 'Un instant…',
+    made: 'Salon privé', roomFailed: 'Le salon n’a pas pu être créé. Réessayez, s’il vous plaît.', blocked: 'Votre navigateur a bloqué la fenêtre Google. Autorisez les pop-ups pour ce site et réessayez.', signNote: 'Seul Mohamed peut voir le nom et l’adresse e-mail de votre compte Google. Vous pouvez les supprimer dans Défis, Top 10.',
+    wave: 'Saluer', waveKey: 'saluer les autres', came: 'est là aussi', yours: 'c’est vous, pour les autres joueurs',
+  },
+} as const;
+
+/** The ten best scores. */
+export const BOARD = {
+  en: {
+    title: 'Top 10', loading: 'Loading the scores…', empty: 'Nobody has saved a score yet. The first place is free.', player: 'Player', first: 'Play a challenge, then save your score here.',
+    total: (n: number) => `You have ${n} points on all maps together.`, contact: 'I have a project in mind. Mohamed can contact me by email.',
+    save: 'Save my score with Google', update: 'Update my score', busy: 'One moment…', remove: 'Delete my data',
+    saved: (name: string) => `Saved as ${name}.`, savedContact: 'Saved. Mohamed will see your email address and can write to you.', removed: 'Your score, your contact request and your account here are deleted.',
+    better: 'You have a better score to save.', failed: 'That didn’t work. Please try again.', blocked: 'Your browser blocked the Google window. Allow pop-ups for this site and try again.',
+    privacy: 'Signing in is optional. Everyone sees your game name and score. Only Mohamed can see the name and email address of your Google account, and won’t write to you unless you tick the box. You can delete everything here at any time.',
+  },
+  fr: {
+    title: 'Top 10', loading: 'Chargement des scores…', empty: 'Aucun score enregistré pour l’instant. La première place est libre.', player: 'Joueur', first: 'Jouez un défi, puis enregistrez votre score ici.',
+    total: (n: number) => `Vous avez ${n} points, toutes cartes confondues.`, contact: 'J’ai un projet en tête. Mohamed peut me contacter par e-mail.',
+    save: 'Enregistrer mon score avec Google', update: 'Mettre à jour mon score', busy: 'Un instant…', remove: 'Supprimer mes données',
+    saved: (name: string) => `Enregistré sous le nom ${name}.`, savedContact: 'Enregistré. Mohamed verra votre adresse e-mail et pourra vous écrire.', removed: 'Votre score, votre demande de contact et votre compte ici sont supprimés.',
+    better: 'Vous avez un meilleur score à enregistrer.', failed: 'Cela n’a pas fonctionné. Réessayez, s’il vous plaît.', blocked: 'Votre navigateur a bloqué la fenêtre Google. Autorisez les pop-ups pour ce site et réessayez.',
+    privacy: 'La connexion est facultative. Tout le monde voit votre nom de jeu et votre score. Seul Mohamed peut voir le nom et l’adresse e-mail de votre compte Google, et ne vous écrira que si vous cochez la case. Vous pouvez tout supprimer ici à tout moment.',
   },
 } as const;
 

@@ -4,7 +4,7 @@ import type { HeroId, MapId } from '@/world/cast';
 import type { World as Town } from '@/world/engine';
 import type { Player, Room } from '@/world/net';
 
-export type Link = 'off' | 'joining' | 'on' | 'full' | 'lost';
+export type Link = 'off' | 'joining' | 'on' | 'full' | 'missing' | 'lost';
 
 const EVERY = 200; // milliseconds between two positions
 const AWAY = 3 * 60_000; // a page left in the background gives its place to someone else
@@ -58,11 +58,19 @@ export function useRoom({ active, map, hero, name, wanted, town, onMeet, onEnter
           if (list.some((p) => p.me)) known = new Set(list.map((p) => p.key));
         },
         onMove: (key, at) => { if (!gone) world?.moved(key, at); },
+        onClosed: () => {
+          if (gone) return;
+          clearInterval(timer);
+          now.current?.leave();
+          now.current = null;
+          setPlayers([]);
+          setLink('missing');
+        },
         onLink: (up) => { if (!gone) setLink(up ? 'on' : 'lost'); },
       }))
       .then((r) => {
-        if (gone) { r?.leave(); return; }
-        if (!r) { setLink('full'); return; }
+        if (typeof r === 'string') { if (!gone) setLink(r); return; }
+        if (gone) { r.leave(); return; }
         now.current = r;
         r.change(me.current); // it may have changed while the door was opening
         setRoom({ id: r.id, tag: r.tag });
