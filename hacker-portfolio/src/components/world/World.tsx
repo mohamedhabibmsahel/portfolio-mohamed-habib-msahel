@@ -1,15 +1,19 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EMAIL, HOME, type HomeLang } from '@/data/home';
-import { CHOICES, CRAFT, icons, SKILLS, stops, UI } from '@/data/town';
+import { LIVE } from '@/data/live';
+import { CHOICES, CRAFT, icons, ROOM, SKILLS, stops, UI } from '@/data/town';
 import { HEROES, MAPS, type HeroId, type MapId } from '@/world/cast';
 import { BUGS, medals } from '@/world/hunt';
 import type { Screen } from '@/world/desk';
 import type { World as Town } from '@/world/engine';
+import { cleanName, NAME_MAX } from '@/world/names';
 import { sfx } from '@/world/sfx';
 import { track } from '@/lib/visits';
 import { clock, complete, EMPTY, keep, load, medal, MOST, POINTS, rank, score, STOPS, type Save } from './game';
+import Party from './Party';
 import Quiz from './Quiz';
+import { useRoom } from './useRoom';
 import '@fontsource-variable/fredoka/index.css';
 import './world.css';
 
@@ -47,11 +51,18 @@ export default function World({ base, files = base }: { base: string; files?: st
   const [choosing, setChoosing] = useState(false);
   const [step, setStep] = useState<number | null>(null); // of the "How it's made" tour
 
+  const [player, setPlayer] = useState(''); // the name typed at the start
+  const [wrongName, setWrongName] = useState(false);
+  const [friend, setFriend] = useState<string | null>(null); // the room of a friend's link
+  const [party, setParty] = useState(false); // the list of players is open
+  const [invited, setInvited] = useState(false);
+
   const [take, setTake] = useState(0); // counts canvases; a new one after the graphics card drops the last
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const tag = useRef<HTMLButtonElement>(null);
   const town = useRef<Town | null>(null);
+  const labels = useRef<HTMLDivElement>(null); // the other players' names, moved by the game
   const watch = useRef<HTMLElement>(null); // the clock of a run, written to directly
   const gameBox = useRef<HTMLDialogElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -103,6 +114,9 @@ export default function World({ base, files = base }: { base: string; files?: st
     setTouch(matchMedia('(pointer: coarse)').matches);
     latest.current = load();
     setSaves(latest.current);
+    try { setPlayer(cleanName(localStorage.getItem('habibName') ?? '')); } catch { /* storage blocked */ }
+    const room = new URLSearchParams(location.search).get('room')?.match(/^(town|moon|desk|reef)-[1-9]$/);
+    if (room && LIVE) { setFriend(room[0]); setMap(room[1] as MapId); }
     if (saved === 'fr' || (!saved && navigator.language.startsWith('fr'))) setLang('fr');
      
   }, []);
@@ -175,7 +189,7 @@ export default function World({ base, files = base }: { base: string; files?: st
               tag.current.style.transform = `translate(-50%,-100%) translate(${x}px,${y}px)`;
             }
           },
-        }, { map, layout, hero: wanted.current, screen: words.current }, take > 0);
+        }, { map, layout, hero: wanted.current, screen: words.current, labels: labels.current }, take > 0);
       })
       .catch((e) => { console.error(e); if (!gone) setProgress(-1); }); // no WebGL
     return () => { gone = true; clearTimeout(after.current); town.current?.dispose(); town.current = null; };
@@ -204,6 +218,38 @@ export default function World({ base, files = base }: { base: string; files?: st
     if (!game && d.open) d.close();
     if (!game && playing) canvas.current?.focus();
   }, [game, playing]);
+
+  const r = ROOM[lang];
+  const { link, room, players, hidden, hide, retry } = useRoom({
+    active: playing && ready, map, hero, name: cleanName(player) || r.guest, wanted: friend, town,
+    onMeet: (p) => { if (p.name) say(p.name, r.came); },
+    onEnter: (tag) => say(`${cleanName(player) || r.guest} #${tag}`, r.yours),
+  });
+  const met = players.length > 1;
+  useEffect(() => { if (met) once('met-player'); }, [met, once]);
+  /** Keeps a name, or says that it can't be used. */
+  const rename = (raw: string) => {
+    const n = cleanName(raw);
+    if (raw.trim() && !n) return false;
+    setPlayer(n);
+    try { localStorage.setItem('habibName', n); } catch { /* storage blocked */ }
+    return true;
+  };
+  const enter = () => {
+    const ok = rename(player);
+    setWrongName(!ok);
+    if (ok) start();
+  };
+  const invite = async () => {
+    if (!room) return;
+    once('friend-invited');
+    const url = `${SITE}/town?room=${room.id}`;
+    try {
+      if (touch && navigator.share) await navigator.share({ text: r.inviteText, url });
+      else { await navigator.clipboard.writeText(url); setInvited(true); setTimeout(() => setInvited(false), 2600); }
+    } catch { /* closed without sharing */ }
+  };
+  useEffect(() => { if (!party && playing) canvas.current?.focus(); }, [party, playing]);
 
   // Anonymous counts of who plays: once at the start, once after a minute on screen.
   const played = useRef(-1); // seconds, -1 before the first start
@@ -321,13 +367,15 @@ export default function World({ base, files = base }: { base: string; files?: st
   return (
     <div className={`town on-${map}${playing ? ' is-playing' : ''}`}
       // After a mouse click the keys go back to the game; keyboard users keep their place.
-      onClick={(e) => { if (e.detail && playing && step === null && !menuBox.current?.open && !chooseBox.current?.open && !gameBox.current?.open) canvas.current?.focus(); }}>
+      onClick={(e) => { if (e.detail && playing && step === null && !menuBox.current?.open && !chooseBox.current?.open && !gameBox.current?.open && !party) canvas.current?.focus(); }}>
       {/* The first frame of the opening shot, as a picture, until the real one is running. */}
       <picture className="town-poster">
         <source media="(max-aspect-ratio: 4/5)" srcSet={`${files}/world/${map === 'town' ? '' : `${map}-`}opening-tall.webp`} />
         <img src={`${files}/world/${map === 'town' ? '' : `${map}-`}opening.webp`} alt="" fetchPriority="high" />
       </picture>
       <canvas key={`${map}${take}`} ref={canvas} className={ready ? 'is-ready' : ''} tabIndex={-1} aria-label="3D town" />
+
+      <div ref={labels} className="town-names" aria-hidden="true" hidden={!playing || step !== null} />
 
       <header className="town-bar">
         <span className="town-name">Mohamed Habib Msahel</span>
@@ -337,19 +385,27 @@ export default function World({ base, files = base }: { base: string; files?: st
               <img src={`${files}/world/pick-${hero}.webp`} alt="" width={36} height={36} /><span>{t.choose}</span>
             </button>
           )}
+          {playing && step === null && LIVE && (
+            <button className="town-icon town-crowd" onClick={() => setParty(true)} aria-label={`${r.open}${players.length ? `, ${players.length}` : ''}`} title={r.open}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M3 19.5c0-3.6 2.6-6 6-6s6 2.4 6 6M15.5 4.9a3.5 3.5 0 0 1 0 6.2M17.5 14c2.2.8 3.5 2.8 3.5 5.5" /></svg>
+              {players.length > 0 && <b>{players.length}</b>}
+            </button>
+          )}
           {playing && step === null && (
             <button className="town-score" onClick={openGame} aria-label={`${t.game}, ${points} ${t.points}`} title={t.game}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3.5a4 4 0 0 0 4 5M17 6h3.5a4 4 0 0 1-4 5M12 14v4M8 20h8" /></svg><b>{points}</b>
             </button>
           )}
-          {playing && step === null && <button className="town-places" onClick={() => setMenu(true)}>{t.places} <b>{seen.length}/{list.length}</b></button>}
+          {playing && step === null && <button className="town-places" onClick={() => setMenu(true)} aria-label={`${t.places}, ${seen.length}/${list.length}`}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4-4.6 6.5-8 6.5-11a6.5 6.5 0 0 0-13 0c0 3 2.5 6.4 6.5 11z" /><circle cx="12" cy="10" r="2.2" /></svg>
+              <span>{t.places}</span> <b>{seen.length}/{list.length}</b></button>}
           {playing && (
             <button className="town-icon" aria-label={sound ? t.mute : t.sound} title={sound ? t.mute : t.sound} onClick={() => { setSound(!sound); sfx.enable(!sound); }}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
                 {sound ? <path d="M15 9a4.2 4.2 0 0 1 0 6M17.5 6.5a7.8 7.8 0 0 1 0 11" /> : <path d="m15.5 9.5 5 5m0-5-5 5" />}</svg>
             </button>
           )}
-          <button className="town-icon" aria-label={night ? t.dusk : t.night} title={night ? t.dusk : t.night} onClick={() => { setNight(!night); town.current?.night(!night); }}>
+          <button className="town-icon town-moon" aria-label={night ? t.dusk : t.night} title={night ? t.dusk : t.night} onClick={() => { setNight(!night); town.current?.night(!night); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               {night ? <><circle cx="12" cy="12" r="4" fill="currentColor" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" /></>
                 : <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" fill="currentColor" />}
@@ -367,9 +423,19 @@ export default function World({ base, files = base }: { base: string; files?: st
             <p className="town-status">{HOME[lang].status}</p>
             <h1>{HOME[lang].headline}</h1>
             {failed && <p>{t.failed}</p>}
+            {!failed && LIVE && (
+              <div className="town-named">
+                <label htmlFor="town-name">{r.name}</label>
+                <input id="town-name" value={player} maxLength={NAME_MAX} placeholder={r.guest} autoComplete="nickname" enterKeyHint="go" spellCheck={false}
+                  aria-describedby="town-name-note" aria-invalid={wrongName}
+                  onChange={(e) => { setPlayer(e.target.value); setWrongName(false); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && ready && !e.nativeEvent.isComposing) enter(); }} />
+                <span id="town-name-note" role={wrongName ? 'alert' : undefined}>{wrongName ? r.badName : r.seen}</span>
+              </div>
+            )}
             <div className="town-go">
               {!failed && (
-                <button className="town-start" disabled={!ready} onClick={start}
+                <button className="town-start" disabled={!ready} onClick={enter}
                   style={{ '--p': `${Math.round(progress * 100)}%` } as React.CSSProperties}>
                   {ready ? t.explore : `${t.loading} ${Math.round(progress * 100)}%`}
                 </button>
@@ -418,7 +484,7 @@ export default function World({ base, files = base }: { base: string; files?: st
             {place === 'home' && (
               <>
                 <p>{seen.length >= list.length ? t.done : map === 'desk' ? t.deskWelcome : t.welcome}</p>
-                <ul className="town-keys">{hints.map(([k, v]) => <li key={k}><kbd>{k}</kbd> {v}</li>)}</ul>
+                <ul className="town-keys">{[...hints, ...(met && !touch ? [['H', r.waveKey]] : [])].map(([k, v]) => <li key={k}><kbd>{k}</kbd> {v}</li>)}</ul>
                 <div className="town-links"><button className="main" onClick={openGame}>{t.game}</button></div>
               </>
             )}
@@ -449,6 +515,7 @@ export default function World({ base, files = base }: { base: string; files?: st
             <div className="town-pads">
               <Stick label={t.move} onMove={(x, y) => town.current?.steer(x, y)} />
               <div>
+                {met && <button className="town-hello" onClick={() => town.current?.wave()}>{r.wave}</button>}
                 <button className="town-hook" disabled={!target} onPointerDown={() => town.current?.hook()}>{me.go}</button>
                 <button onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); town.current?.jump(true); }}
                   onPointerUp={() => town.current?.jump(false)} onPointerCancel={() => town.current?.jump(false)}>{t.jump}</button>
@@ -480,6 +547,9 @@ export default function World({ base, files = base }: { base: string; files?: st
           </div>
         </div>
       </dialog>
+
+      <Party open={party} onClose={() => setParty(false)} lang={lang} files={files} link={link} players={players} hidden={hidden} onHide={hide} onRetry={retry}
+        name={cleanName(player) || r.guest} onName={rename} onInvite={invite} invited={invited} onWave={() => town.current?.wave()} />
 
       <dialog ref={gameBox} className="town-menu town-game" onClose={() => setGame(false)} onClick={(e) => { if (e.target === e.currentTarget) setGame(false); }}>
         <div>

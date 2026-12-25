@@ -23,6 +23,7 @@ import { createHunt, type HuntHooks } from './hunt';
 import letters from './letters.json';
 import { createLife } from './life';
 import { beamMaterial, bubbleMaterial, cardMaterial, cityMaterial, cutouts, detailMaterial, FX, glowMaterial, haloMaterial, mistMaterial, moteMaterial, propMaterial, seaMaterial, setNight, setScene, shaftMaterial, skyMaterial, U } from './materials';
+import { createOthers, MODE, type Other } from './others';
 import { createPhysics } from './physics';
 import { CleanPass, RaysPass } from './rays';
 import { sfx } from './sfx';
@@ -74,10 +75,18 @@ export interface World {
   hint(): void;
   /** Swap the mascot, in the game or before it. */
   hero(id: HeroId): Promise<void>;
+  /** The other players on this map, and where one of them is now. */
+  players(list: Other[], me: string): void;
+  moved(key: string, at: string): void;
+  /** Where this player is and what they are doing, short enough to send five times a second. */
+  here(): string;
+  /** Raise an arm to the others. */
+  wave(): void;
   dispose(): void;
 }
 
-export interface Choice { map: MapId; layout: Layout; hero: HeroId; screen: Screen }
+/** `labels` holds the names of the other players. */
+export interface Choice { map: MapId; layout: Layout; hero: HeroId; screen: Screen; labels: HTMLElement | null }
 
 interface Place { id: string; land: number[]; ring: number[]; center: number[]; half: number[]; turn: number }
 
@@ -117,7 +126,7 @@ export function createWorld(
   icons: Record<string, string>,
   skills: string[],
   hooks: Hooks,
-  { map: mapId, layout, hero: firstHero, screen }: Choice,
+  { map: mapId, layout, hero: firstHero, screen, labels }: Choice,
   lite = false,
 ): World {
   const spec = MAPS[mapId];
@@ -572,6 +581,8 @@ export function createWorld(
     }
   }
 
+  const others = createOthers(scene, labels, (id) => loader.loadAsync(`${assets}/${HEROES[id].model}`).then((g) => g.scene), () => env, face.material, SCALE);
+
   const hunt = createHunt(scene, mapId, (at) => { burst(at, '#ffcf5c'); face.feel('happy', 2, time.value); }, hooks);
 
   // ── state ─────────────────────────────────────────────────────────────────
@@ -611,6 +622,8 @@ export function createWorld(
   const look = pos.clone();
   let turnBy = 0; // seconds left of turning to show the next roof
   let girth = RING;
+  let waving = 0; // seconds left of greeting the others
+  let mode: number = MODE.ground; // for the others
   let cling = 0; // seconds left of holding on to a wall
   let near = 11; // camera distance after walls are taken into account
 
@@ -669,6 +682,15 @@ export function createWorld(
     const k = Math.min(1, dt * 30);
     if (!hits(pos.x + px * k, pos.y + 0.02, pos.z)) pos.x += px * k;
     if (!hits(pos.x, pos.y + 0.02, pos.z + pz * k)) pos.z += pz * k;
+  }
+
+  /** Two mascots never stand in each other: whoever is too close is eased aside. */
+  function makeWay(dt: number) {
+    const by = others.aside(pos, tmp);
+    const k = 1 - Math.exp(-12 * dt);
+    const x = by.x * k, z = by.z * k;
+    if (x && !hits(pos.x + x, pos.y + 0.02, pos.z)) pos.x += x;
+    if (z && !hits(pos.x, pos.y + 0.02, pos.z + z)) pos.z += z;
   }
 
   function step(dt: number) {
@@ -983,7 +1005,7 @@ export function createWorld(
       set('Head', 0.1, 0, 0, k);
     } else {
       set('LegL', s * 0.95 * run, 0, 0, k); set('LegR', -s * 0.95 * run, 0, 0, k);
-      const wave = !playing && Math.sin(now * 0.9) > 0.2;
+      const wave = waving > 0 || (!playing && Math.sin(now * 0.9) > 0.2);
       if (wave) {
         const [from, to] = who.wave;
         const at = (i: number) => THREE.MathUtils.lerp(from[i], to[i], 0.5 + Math.sin(now * 9) * 0.6);
@@ -993,6 +1015,8 @@ export function createWorld(
       set('Head', Math.sin(now * 1.4) * 0.03, run ? 0 : Math.sin(now * 0.55) * 0.35, face.mood() === 'curious' ? 0.16 : 0, k);
     }
     throwing = Math.max(0, throwing - dt * 2);
+    waving = Math.max(0, waving - dt);
+    mode = wings ? MODE.wings : swing ? MODE.ride : cling > 0 ? MODE.climb : swim ? MODE.swim : gliding ? MODE.glide : !grounded ? MODE.air : waving ? MODE.wave : MODE.ground;
 
     squash = damp(squash, 0, 9, dt);
     hero.scale.set(SCALE * (1 + squash * 0.18), SCALE * (1 - squash * 0.26), SCALE * (1 + squash * 0.18));
@@ -1232,6 +1256,7 @@ export function createWorld(
     });
     // the mascot and the props dim with the town, and warm up beside a lamp
     for (const m of shiny) m.envMapIntensity = 0.24 - night * 0.1;
+    others.light(0.24 - night * 0.1);
     ambient.intensity = 3.6 - night * 2.1;
     key.intensity = 4.2 * (1 - night) ** 1.5;
     rim.intensity = 3.2 + night * 0.6;
@@ -1245,6 +1270,8 @@ export function createWorld(
       bank += dt;
       while (bank >= STEP) { step(STEP); bank -= STEP; }
     }
+    others.update(dt, now, camera);
+    if (playing && !swing) makeWay(dt);
     desk?.update(dt, now, pos, grounded && !swing);
     airTime = grounded ? 0 : airTime + dt;
     pose(dt, now);
@@ -1379,6 +1406,10 @@ export function createWorld(
       g.fillStyle = '#c92a24';
       g.beginPath(); g.arc(Math.max(6, mx(layout.tokens[i][0])), mx(layout.tokens[i][2]), 4.5 + Math.sin(now * 3 + i), 0, 7); g.fill();
     });
+    for (const p of others.spots()) {
+      g.fillStyle = '#1f6fb5'; g.strokeStyle = '#fff'; g.lineWidth = 3;
+      g.beginPath(); g.arc(Math.min(MAP - 12, Math.max(12, mx(p.x))), mx(p.z), 8, 0, 7); g.fill(); g.stroke();
+    }
     g.strokeStyle = '#1d2440';
     g.lineWidth = 4;
     if (target) g.strokeRect(mx(target.center[0] - target.half[0]) - 2, mx(target.center[2] - target.half[1]) - 2, mx(target.half[0]) * 2 - MAP + 4, mx(target.half[1]) * 2 - MAP + 4);
@@ -1409,6 +1440,7 @@ export function createWorld(
     if (GAME.has(e.code)) { e.preventDefault(); keys.add(e.code); }
     if (e.code === 'Space' && !e.repeat) jump(true);
     if (e.code === 'KeyE' && !e.repeat) api.hook();
+    if (e.code === 'KeyH' && !e.repeat) api.wave();
     if (!e.repeat) desk?.real(e.code);
   });
   on('keyup', (e) => { keys.delete(e.code); if (e.code === 'Space') jump(false); });
@@ -1528,6 +1560,10 @@ export function createWorld(
       squash = 0.9;
       puff(8, 2.2);
     },
+    players: (list, me) => others.roster(list, me),
+    moved: (key, at) => others.moved(key, at),
+    here: () => [pos.x * 10, pos.y * 10, pos.z * 10, Math.atan2(Math.sin(facing), Math.cos(facing)) * 10, mode].map(Math.round).join(','),
+    wave() { if (playing) { waving = 2.4; face.feel('happy', 2.4, time.value); } },
     restore(skillsHad, bugsHad) {
       for (const i of skillsHad) if (tokens[i]) { tokens[i].got = 1; tokens[i].o.visible = false; }
       hunt.restore(bugsHad);
@@ -1555,6 +1591,7 @@ export function createWorld(
     dispose() {
       dead = true;
       sfx.stop();
+      others.dispose();
       bloom?.dispose();
       rays?.dispose();
       sea.getRenderTarget().dispose();
@@ -1574,7 +1611,7 @@ export function createWorld(
   if (location.hash === '#test') (window as unknown as { __town?: unknown }).__town = {
     pause: () => cancelAnimationFrame(raf),
     run: (s: number, picture = true) => { for (let i = 0; i < s * 60; i++) update(1 / 60); if (picture) draw(); },
-    state: () => ({ pos: pos.toArray(), grounded, place, target: target?.id, swinging: !!swing, yaw, desk: desk?.test(), hunt: hunt.test() }),
+    state: () => ({ pos: pos.toArray(), grounded, place, target: target?.id, swinging: !!swing, yaw, desk: desk?.test(), hunt: hunt.test(), others: others.test() }),
     feel: (m: Mood) => { facing = 0.35; face.feel(m, 3, time.value); near = 4; dist = 5; },
     put: (x: number, y: number, z: number) => { pos.set(x, y, z); vel.set(0, 0, 0); grounded = false; },
     view: (y: number, p: number) => { yaw = y; pitch = p; lastLook = time.value; },

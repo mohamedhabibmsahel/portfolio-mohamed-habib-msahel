@@ -67,6 +67,26 @@ export const UI = {
   },
 } as const;
 
+/** Meeting other players. */
+export const ROOM = {
+  en: {
+    name: 'Your name in the game', guest: 'Guest', seen: 'Other players on your map can see it.', badName: 'Please choose another name.', save: 'Save',
+    title: 'Players here', open: 'Players', you: 'You', hide: 'Hide', show: 'Show', close: 'Close', retry: 'Try again',
+    joining: 'Looking for other players…', lost: 'Connection lost. It comes back by itself, and you can keep playing.', off: 'Other players can’t be reached right now. You can still play alone.',
+    full: 'Every room on this map is full. You can play alone, or try again in a moment.',
+    alone: 'You are the first one here. Send a friend the link and you will meet on this map.', count: (n: number) => `${n} players are on this map, including you.`,
+    invite: 'Copy a link for a friend', copied: 'Link copied', inviteText: 'Come and meet me in this 3D town:', wave: 'Wave', waveKey: 'wave to others', came: 'is here too', yours: 'is you, for the other players',
+  },
+  fr: {
+    name: 'Votre nom dans le jeu', guest: 'Invité', seen: 'Les autres joueurs de votre carte le voient.', badName: 'Choisissez un autre nom, s’il vous plaît.', save: 'Enregistrer',
+    title: 'Joueurs présents', open: 'Joueurs', you: 'Vous', hide: 'Masquer', show: 'Afficher', close: 'Fermer', retry: 'Réessayer',
+    joining: 'Recherche d’autres joueurs…', lost: 'Connexion perdue. Elle revient toute seule, et vous pouvez continuer à jouer.', off: 'Impossible de joindre les autres joueurs pour le moment. Vous pouvez jouer en solo.',
+    full: 'Toutes les salles de cette carte sont pleines. Jouez en solo, ou réessayez dans un instant.',
+    alone: 'Il n’y a que vous pour l’instant. Envoyez le lien à un ami et vous vous retrouverez sur cette carte.', count: (n: number) => `${n} joueurs sont sur cette carte, vous compris.`,
+    invite: 'Copier un lien pour un ami', copied: 'Lien copié', inviteText: 'Viens me retrouver dans cette ville 3D :', wave: 'Saluer', waveKey: 'saluer les autres', came: 'est là aussi', yours: 'c’est vous, pour les autres joueurs',
+  },
+} as const;
+
 /** The maps and mascots on offer. `go` is the button that crosses to a roof, `jump` what Space does. */
 export const CHOICES: Record<HomeLang, { maps: Record<MapId, { name: string; about: string }>; heroes: Record<HeroId, { name: string; power: string; go: string; goHint: string; jump: string }> }> = {
   en: {
