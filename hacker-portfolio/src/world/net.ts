@@ -30,6 +30,8 @@ export interface Room {
   start(kind: Kind, seed: number, wait: number): Promise<void>;
   /** Tag: somebody else chases from now on. */
   pass(key: string): void;
+  /** Prop hunt: this one has been found. */
+  caught(key: string, seed: number): void;
   report(seed: number, n: number, done: boolean): void;
   leave(): void;
 }
@@ -39,6 +41,8 @@ export interface RoomHooks {
   onMove(key: string, at: string): void;
   onGame(game: RoomGame | null): void;
   onResults(all: Record<string, Result>): void;
+  /** Who has been found in a prop hunt, and in which game. */
+  onCaught(all: Record<string, number>): void;
   onLink(up: boolean): void;
   /** The private room was closed by whoever made it. */
   onClosed(): void;
@@ -106,7 +110,7 @@ export async function join(map: MapId, wanted: string | null, me: { name: string
     if (!room) { release(); return 'full'; }
 
     const who = ref(db, `rooms/${room}/${key}`), where = ref(db, `moves/${room}/${key}`);
-    const game = ref(db, `games/${room}`), result = ref(db, `results/${room}/${key}`);
+    const game = ref(db, `games/${room}`), result = ref(db, `results/${room}/${key}`), found = ref(db, `caught/${room}/${key}`);
     let ahead = 0; // of this device's clock, in milliseconds
     const now = { ...me };
     let last = '', gone = false;
@@ -120,6 +124,7 @@ export async function join(map: MapId, wanted: string | null, me: { name: string
         quiet(onDisconnect(who).remove());
         quiet(onDisconnect(where).remove());
         quiet(onDisconnect(result).remove());
+        quiet(onDisconnect(found).remove());
         quiet(set(who, { ...now, at: serverTimestamp() }));
         if (last) quiet(set(where, last));
       }),
@@ -142,6 +147,7 @@ export async function join(map: MapId, wanted: string | null, me: { name: string
         if (!gone) hooks.onGame(ok ? { ...g, go: g.go - ahead, end: g.end - ahead } : null);
       }),
       onValue(ref(db, `results/${room}`), (s) => { if (!gone) hooks.onResults(s.val() ?? {}); }),
+      onValue(ref(db, `caught/${room}`), (s) => { if (!gone) hooks.onCaught(Object.fromEntries(Object.entries((s.val() ?? {}) as Record<string, { seed: number }>).map(([k, v]) => [k, v.seed]))); }),
     );
     if (code) offs.push(onValue(ref(db, `private/${code}`), (s) => { if (!s.exists() && !gone) hooks.onClosed(); }));
     const heard = (s: { key: string | null; val(): unknown }) => { if (s.key && s.key !== key) hooks.onMove(s.key, String(s.val())); };
@@ -164,12 +170,13 @@ export async function join(map: MapId, wanted: string | null, me: { name: string
         return set(game, { kind, seed, by: key, go, end: go + LASTS[kind] * 1000, it: key });
       },
       pass(to) { if (!gone) quiet(set(ref(db, `games/${room}/it`), to)); },
+      caught(who, seed) { if (!gone) quiet(set(ref(db, `caught/${room}/${who}`), { seed, by: key })); },
       report(seed, n, done) { if (!gone) quiet(set(result, { seed, n, done })); },
       leave() {
         if (gone) return;
         gone = true;
         offs.forEach((f) => f());
-        Promise.all([remove(where), remove(result), remove(who)]).catch(() => {}).finally(release);
+        Promise.all([remove(where), remove(result), remove(found), remove(who)]).catch(() => {}).finally(release);
       },
     };
   } catch (e) {

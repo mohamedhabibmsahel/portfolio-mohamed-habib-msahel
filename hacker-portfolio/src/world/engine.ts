@@ -20,6 +20,7 @@ import { createDesk, type Screen } from './desk';
 import { createFace, type Mood } from './face';
 import { HEROES, MAPS, SKINS, type HeroId, type Layout, type MapId } from './cast';
 import { createGames, type Game, type GameHooks } from './games';
+import { createHide, KINDS } from './hide';
 import { createHunt, type HuntHooks } from './hunt';
 import letters from './letters.json';
 import { createLife } from './life';
@@ -88,8 +89,8 @@ export interface World {
   react(i: number): void;
   /** Play a game, or stop. */
   play(game: Game | null): void;
-  /** Tag: who chases now, this player's own key, and who takes part. */
-  chase(key: string | null, mine: string, players: string[]): void;
+  /** Tag and prop hunt: who chases, this player's own key, who takes part and who has been found. */
+  chase(key: string | null, mine: string, players: string[], caught: string[]): void;
   /** Hide today's star here, or nothing. */
   daily(seed: number | null): void;
   dispose(): void;
@@ -437,6 +438,11 @@ export function createWorld(
       }, no));
   };
 
+  // what players can hide as; most of it is fetched when somebody plays a prop hunt
+  let disguise: (name: string) => THREE.Object3D | null = () => null;
+  let costumes: THREE.Object3D | null = null;
+  let wardrobe: Promise<void> | null = null;
+  const lying: THREE.Object3D[] = [];
   let ready = false;
   let warm = 0; // pictures still to draw before the town is shown
   let life: ReturnType<typeof createLife> | null = null;
@@ -476,6 +482,19 @@ export function createWorld(
       g.add(props.getObjectByName(name)!.clone());
       return g;
     };
+    disguise = (name) => {
+      const own = props.getObjectByName(name) ?? costumes?.getObjectByName(name);
+      if (!own) {
+        wardrobe ??= loader.loadAsync(`${assets}/disguises.glb`).then(({ scene: all }) => {
+          all.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = o.name.endsWith('Glow') ? looks.Glow : plain; });
+          costumes = all;
+        }).catch((e) => { console.warn(e); setTimeout(() => { wardrobe = null; }, 5000); });
+        return null;
+      }
+      const g = new THREE.Group();
+      g.add(own.clone());
+      return g;
+    };
     life = createLife(scene, make, layout.cats as number[][], spec.scene);
     for (const [x, y, z] of layout.cats as number[][]) FIXED.push([x - 0.45, y, z - 0.45, x + 0.45, y + 1, z + 0.45]);
     FIXED.push(...life.docked);
@@ -500,6 +519,7 @@ export function createWorld(
     for (const [kind, x, y, z, turn] of layout.loose as [string, number, number, number, number][]) {
       const mesh = make(kind);
       scene.add(mesh);
+      lying.push(mesh);
       physics.add({ mesh, kind, at: [x, y + 0.08, z], turn });
     }
     layout.tokens.slice(0, skills.length).forEach((at, i) => {
@@ -591,7 +611,8 @@ export function createWorld(
     }
   }
 
-  const others = createOthers(scene, labels, (id) => loader.loadAsync(`${assets}/${HEROES[id].model}`).then((g) => g.scene), () => env, face.material, SCALE);
+  const others = createOthers(scene, labels, (id) => loader.loadAsync(`${assets}/${HEROES[id].model}`).then((g) => g.scene), () => env, face.material, SCALE,
+    (i) => hide.thing(i), (at) => { burst(at, '#ffe48a'); });
 
   const hunt = createHunt(scene, mapId, (at) => { burst(at, '#ffcf5c'); face.feel('happy', 2, time.value); }, {
     ...hooks,
@@ -716,11 +737,14 @@ export function createWorld(
     }
     return v3(PLACES[0].land);
   }
-  const games = createGames(scene, spot, burst, {
+  const hide = createHide(scene, KINDS[mapId], (name) => disguise(name), spot);
+  hide.loose(lying);
+  const games = createGames(scene, spot, hide, burst, {
     ...hooks,
     onGameOver: (kind, n) => { hunt.run(false); hooks.onGameOver(kind, n); },
     onDaily: () => { face.feel('happy', 3, time.value); hooks.onDaily(); },
   });
+  const ahead = new THREE.Vector3();
   let starting = false; // a race waits for its start
   const mine = document.createElement('bdi'); // this player's own reactions
   mine.className = 'is-me';
@@ -737,7 +761,9 @@ export function createWorld(
 
   /** Two mascots never stand in each other: whoever is too close is eased aside. */
   function makeWay(dt: number) {
-    const by = others.aside(pos, tmp);
+    const by = tmp.set(0, 0, 0);
+    if (!games.hidden()) others.aside(pos, by); // a thing does not make way
+    hide.aside(pos, by);
     const k = 1 - Math.exp(-12 * dt);
     const x = by.x * k, z = by.z * k;
     if (x && !hits(pos.x + x, pos.y + 0.02, pos.z)) pos.x += x;
@@ -1077,7 +1103,7 @@ export function createWorld(
       const e = Math.min(1, Math.abs(swing.t - 0.5) * 2.2) ** 2;
       hero.scale.set(SCALE * e, SCALE * (1 + (1 - e) * 1.2), SCALE * e);
     }
-    hero.visible = hero.scale.x > 0.03;
+    hero.visible = hero.scale.x > 0.03 && !games.hidden();
     hero.position.copy(pos);
     hero.position.y += run * Math.abs(Math.cos(stride)) * 0.09 - (desk?.sink() ?? 0);
     // a somersault on the longer flights, turning about his middle
@@ -1325,7 +1351,8 @@ export function createWorld(
       while (bank >= STEP) { step(STEP); bank -= STEP; }
     }
     others.update(dt, now, camera);
-    games.update(dt, now, pos, playing && step_ === null, others.list());
+    games.update(dt, now, pos, playing && step_ === null, others.list(), camera.getWorldDirection(ahead).setY(0).normalize());
+    hide.update(dt, pos, facing, Math.hypot(vel.x, vel.z));
     if (starting && games.kind() === 'race' && !games.frozen()) { starting = false; hunt.run(true, true); }
     bubble(dt);
     if (playing && !swing) makeWay(dt);
@@ -1341,7 +1368,7 @@ export function createWorld(
     if (playing && on && (on.id !== place || pinned)) { place = on.id; pinned = null; desk?.show(on.id === 'home' ? null : on.id); if (!visited.has(on.id)) face.feel('happy', 2.2, now); visited.add(on.id); hooks.onPlace(place); if (on.id !== 'home') sfx.arrive(); }
     if (playing && !on && grounded && place && !(pinned && desk?.busy(pos))) { place = pinned = null; desk?.show(null); hooks.onPlace(null); }
 
-    target = playing && !swing && step_ === null && !games.frozen() ? aim() : null;
+    target = playing && !swing && step_ === null && !games.frozen() && !games.hidden() && !games.aimed() ? aim() : null;
     if (target) {
       proj.fromArray(target.ring);
       halo.visible = true;
@@ -1352,7 +1379,13 @@ export function createWorld(
       proj.project(camera);
       hooks.onTarget({ id: target.id, x: (proj.x * 0.5 + 0.5) * innerWidth, y: (-proj.y * 0.5 + 0.5) * innerHeight });
     } else {
-      halo.visible = false;
+      const hit = games.aimed(); // the hunter's
+      halo.visible = !!hit;
+      if (hit) {
+        halo.position.copy(hit.at).y += 0.7;
+        halo.quaternion.copy(camera.quaternion);
+        halo.scale.setScalar(1);
+      }
       hooks.onTarget(null);
     }
 
@@ -1592,7 +1625,7 @@ export function createWorld(
       api.start();
       if (id !== place) fly(p, true);
     },
-    hook() { if (playing && target && !swing) fly(target); },
+    hook() { if (playing && games.act(pos)) return; if (playing && target && !swing) fly(target); },
     steer(x, y) { stick.x = x; stick.y = y; },
     jump,
     craft(n) {
@@ -1623,11 +1656,11 @@ export function createWorld(
     },
     players: (list, me) => others.roster(list, me),
     moved: (key, at) => others.moved(key, at),
-    here: () => `${[pos.x * 10, pos.y * 10, pos.z * 10, Math.atan2(Math.sin(facing), Math.cos(facing)) * 10, mode].map(Math.round).join(',')}${said && `;${said}`}`,
+    here: () => `${[pos.x * 10, pos.y * 10, pos.z * 10, Math.atan2(Math.sin(facing), Math.cos(facing)) * 10, mode].map(Math.round).join(',')}${games.hidden() ? `;9${hide.kind()}` : said && `;${said}`}`,
     wave() { if (playing) { waving = 2.4; face.feel('happy', 2.4, time.value); } },
     dance() { if (playing && !swing) { dancing = 12; vel.set(0, vel.y, 0); face.feel('happy', 12, time.value); } },
     react(i) {
-      if (!playing || !REACTIONS[i]) return;
+      if (!playing || !REACTIONS[i] || games.hidden()) return;
       said = `${i}${(Number(said[1] ?? 0) + 1) % 10}`;
       sayFor = 3;
       mine.textContent = REACTIONS[i];
@@ -1636,6 +1669,7 @@ export function createWorld(
     },
     play(game) {
       hunt.run(false);
+      said = '';
       games.play(game);
       starting = game?.kind === 'race';
       if (!game) return;
@@ -1647,7 +1681,7 @@ export function createWorld(
       pos.copy(at).y += 0.4;
       vel.set(0, 0, 0);
     },
-    chase: (key, me, keys) => games.chase(key, me, keys),
+    chase: (key, me, keys, caught) => games.chase(key, me, keys, caught),
     daily: (seed) => games.hideDaily(seed),
     restore(skillsHad, bugsHad) {
       for (const i of skillsHad) if (tokens[i]) { tokens[i].got = 1; tokens[i].o.visible = false; }

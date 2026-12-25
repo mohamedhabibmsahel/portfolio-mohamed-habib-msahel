@@ -3,15 +3,19 @@ import { PLAY } from '@/data/town';
 import type { HomeLang } from '@/data/home';
 import { REACTIONS } from '@/world/others';
 import type { Kind } from '@/world/games';
-import type { usePlay } from './usePlay';
+import type { Score, usePlay } from './usePlay';
 
 type Games = ReturnType<typeof usePlay>;
 export const time = (tenths: number) => `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
 
 /** What is on screen during a game: the invitation, the countdown, the clock and the result. */
-export function PlayHud({ g, lang, racing, onHow }: { g: Games; lang: HomeLang; racing: boolean; onHow: (kind: Kind) => void }) {
+export function PlayHud({ g, lang, touch, racing, onHow }: { g: Games; lang: HomeLang; touch: boolean; racing: boolean; onHow: (kind: Kind) => void }) {
   const t = PLAY[lang];
-  const { game, hud, over, offer, table } = g;
+  const { game, hud, over, offer, table, role } = g;
+  const alone = game?.kind === 'hide' && table.length < 2;
+  const mine = table.find((s) => s.me);
+  const won = table.length > 1 && (game?.kind === 'hide' ? (mine?.hunter ? table[0].me : !mine?.found) : table.every((s) => s.done) && table[0].me);
+  const line = (s: Score) => (game?.kind !== 'hide' ? value(s.n) : s.hunter ? t.found(s.n) : s.found ? t.hidden(s.n) : t.never);
   const value = (n: number) => (game?.kind === 'race' ? (n ? time(n) : t.notDone) : game?.kind === 'tag' ? t.free(n) : t.stars(n));
   return (
     <>
@@ -25,10 +29,11 @@ export function PlayHud({ g, lang, racing, onHow }: { g: Games; lang: HomeLang; 
       {game && hud?.phase === 'wait' && (
         <div className="town-count"><p>{t.names[game.kind]}</p><b key={hud.seconds}>{hud.seconds}</b><p>{t.rules[game.kind]}</p></div>
       )}
-      {game && hud?.phase === 'on' && !racing && (
-        <div className={`town-run${game.kind === 'tag' && g.it === 'me' ? ' is-it' : ''}`}>
+      {hud?.phase === 'hide' && role === 'hunter' && <div className="town-blind"><p>{t.blind}</p><b key={hud.seconds}>{hud.seconds}</b><p>{t.soon}</p></div>}
+      {game && (hud?.phase === 'on' || (hud?.phase === 'hide' && role !== 'hunter')) && !racing && (
+        <div className={`town-run${(game.kind === 'tag' && g.it === 'me') || role === 'hunter' || role === 'helper' ? ' is-it' : ''}`}>
           <b>{hud.seconds}</b>
-          <span>{game.kind === 'tag' ? (g.it === 'me' ? t.youChase : g.it ? t.chases(g.it) : '') : t.stars(hud.n)}</span>
+          <span>{role === 'hider' ? <>{hud.phase === 'hide' ? t.goHide : t.still} {!touch && <><kbd>E</kbd> {t.change}</>}</> : role ? <>{t.heat[hud.heat ?? 'cold']} {!touch && <><kbd>E</kbd> {t.zap}</>}</> : game.kind === 'tag' ? (g.it === 'me' ? t.youChase : g.it ? t.chases(g.it) : '') : t.stars(hud.n)}</span>
           <button onClick={g.stop}>{t.stop}</button>
         </div>
       )}
@@ -37,10 +42,10 @@ export function PlayHud({ g, lang, racing, onHow }: { g: Games; lang: HomeLang; 
       )}
       {game && over !== null && (
         <section className="town-over" aria-live="polite">
-          <h2>{table.length > 1 && table.every((s) => s.done) && table[0].me ? t.youWin : t.names[game.kind]}</h2>
+          <h2>{won ? t.youWin : game.kind === 'hide' && mine?.hunter && !alone ? t.gotAway : t.names[game.kind]}</h2>
           {table.length > 1 ? (
-            <ol>{table.map((s) => <li key={s.key} className={s.me ? 'is-me' : ''}><bdi>{s.name}</bdi> <b>{s.done || game.kind === 'rush' ? value(s.n) : t.running}</b></li>)}</ol>
-          ) : <p className="town-big">{value(over)}</p>}
+            <ol>{table.map((s) => <li key={s.key} className={s.me ? 'is-me' : ''}><bdi>{s.name}</bdi> <b>{s.done || game.kind === 'rush' ? line(s) : t.running}</b></li>)}</ol>
+          ) : <p className={alone ? '' : 'town-big'}>{alone ? t.alone : value(over)}</p>}
           <div className="town-links">
             <button className="main" onClick={() => onHow(game.kind)}>{t.again}</button>
             <button onClick={g.stop}>{t.close}</button>
@@ -65,7 +70,7 @@ export function PlayList({ lang, best, together, daily, onStart, onPlayers }: {
           <p>{t.about.rush}</p>
           <div className="town-links"><button className="main" onClick={() => onStart('rush')}>{t.play}</button></div>
         </li>
-        {onPlayers && (['race', 'tag'] as const).map((k) => (
+        {onPlayers && (['hide', 'race', 'tag'] as const).map((k) => (
           <li key={k}>
             <h3>{t.names[k]}</h3><b />
             <p>{t.about[k]}{!together && ` ${t.needs}`}</p>

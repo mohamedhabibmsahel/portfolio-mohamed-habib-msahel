@@ -191,7 +191,7 @@ export default function World({ base, files = base }: { base: string; files?: st
             once('challenge-done-run');
           },
           onMess: setMessy,
-          onGame: (phase, seconds, n) => plays.current?.onGame(phase, seconds, n),
+          onGame: (phase, seconds, n, heat) => plays.current?.onGame(phase, seconds, n, heat),
           onGameOver: (kind, n) => { racing.current = kind === 'race'; plays.current?.onGameOver(kind, n); },
           onTagged: (key) => plays.current?.onTagged(key),
           onDaily: () => {
@@ -243,7 +243,7 @@ export default function World({ base, files = base }: { base: string; files?: st
   }, [game, playing]);
 
   const r = ROOM[lang];
-  const { now: roomNow, asked, results, link, room, players, hidden, hide, retry } = useRoom({
+  const { now: roomNow, asked, results, caught, link, room, players, hidden, hide, retry } = useRoom({
     active: playing && ready, map, hero, name: cleanName(player) || r.guest, wanted: friend, town,
     onMeet: (p) => { if (p.name) say(p.name, r.came); },
     onEnter: (tag) => say(`${cleanName(player) || r.guest} #${tag}`, r.yours),
@@ -251,7 +251,7 @@ export default function World({ base, files = base }: { base: string; files?: st
   const code = friend && readCode(friend); // of the private room, when that is where we are
   const met = players.length > 1;
   const play = usePlay({
-    town, room: roomNow, asked, results, players,
+    town, room: roomNow, asked, results, caught, players,
     onAlone: useCallback((kind, n) => { if (kind === 'rush') change(map, (s) => ({ ...s, rush: Math.max(s.rush ?? 0, n) })); }, [change, map]),
   });
   useEffect(() => { plays.current = play; }, [play]);
@@ -518,7 +518,7 @@ export default function World({ base, files = base }: { base: string; files?: st
               <button onClick={() => run(false)}>{t.stop}</button>
             </div>
           )}
-          <PlayHud g={play} lang={lang} racing={!!hoops} onHow={begin} />
+          <PlayHud g={play} lang={lang} touch={touch} racing={!!hoops} onHow={begin} />
           <Moves lang={lang} onWave={() => town.current?.wave()} onDance={() => town.current?.dance()} onReact={(i) => town.current?.react(i)} />
 
           <section className="town-card" aria-live="polite" hidden={!place || !!hoops || !!play.game}>
@@ -556,7 +556,7 @@ export default function World({ base, files = base }: { base: string; files?: st
             <div className="town-pads">
               <Stick label={t.move} onMove={(x, y) => town.current?.steer(x, y)} />
               <div>
-                <button className="town-hook" disabled={!target} onPointerDown={() => town.current?.hook()}>{me.go}</button>
+                <button className="town-hook" disabled={!target && !play.role} onPointerDown={() => town.current?.hook()}>{play.role === 'hider' ? PLAY[lang].change : play.role && !target ? PLAY[lang].zap : me.go}</button>
                 <button onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); town.current?.jump(true); }}
                   onPointerUp={() => town.current?.jump(false)} onPointerCancel={() => town.current?.jump(false)}>{t.jump}</button>
               </div>

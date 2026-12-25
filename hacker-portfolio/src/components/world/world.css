@@ -175,6 +175,10 @@ dialog.town-choose { width: min(620px, calc(100vw - 24px)); }
 .town-count { position: absolute; inset: 15% 16px auto; text-align: center; color: #fff; pointer-events: none; text-shadow: 0 2px 14px rgba(29, 20, 50, .85); }
 .town-count p { margin: 0 auto; max-width: 30ch; font-size: 21px; font-weight: 600; }
 .town-count b { display: block; font-size: 120px; line-height: 1.05; font-weight: 600; color: #ffd58a; animation: town-in .3s cubic-bezier(.2, .9, .3, 1.4); }
+.town-blind { position: fixed; inset: 0; z-index: 5; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 24px; background: #16305e; color: #fff3d6; text-align: center; }
+.town-blind p { margin: 0; max-width: 34ch; font-size: 21px; font-weight: 600; }
+.town-blind b { font-size: 120px; line-height: 1.1; font-weight: 600; color: #ffd58a; }
+.town-run kbd { margin-left: 8px; background: rgba(255, 243, 214, .2); color: inherit; }
 .town-run.is-it { background: #a81f1a; }
 .town-live { position: absolute; right: 20px; top: 76px; list-style: none; margin: 0; padding: 8px 14px; border-radius: 14px; background: rgba(22, 48, 94, .9); color: #fff; font-size: 15px; }
 .town-live li { display: flex; justify-content: space-between; gap: 18px; line-height: 1.7; }

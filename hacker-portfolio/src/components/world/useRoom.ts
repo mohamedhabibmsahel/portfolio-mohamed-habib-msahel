@@ -21,6 +21,7 @@ export function useRoom({ active, map, hero, name, wanted, town, onMeet, onEnter
   const [players, setPlayers] = useState<Player[]>([]);
   const [asked, setAsked] = useState<RoomGame | null>(null);
   const [results, setResults] = useState<Record<string, Result>>({});
+  const [caught, setCaught] = useState<Record<string, number>>({});
   const [hidden, setHidden] = useState<string[]>([]); // players this visitor does not want to see
   const [away, setAway] = useState(false);
   const [tries, setTries] = useState(0);
@@ -61,6 +62,7 @@ export function useRoom({ active, map, hero, name, wanted, town, onMeet, onEnter
         },
         onGame: (g) => { if (!gone) setAsked(g); },
         onResults: (all) => { if (!gone) setResults(all); },
+        onCaught: (all) => { if (!gone) setCaught(all); },
         onMove: (key, at) => { if (!gone) world?.moved(key, at); },
         onClosed: () => {
           if (gone) return;
@@ -91,6 +93,7 @@ export function useRoom({ active, map, hero, name, wanted, town, onMeet, onEnter
       setPlayers([]);
       setAsked(null);
       setResults({});
+      setCaught({});
       setRoom(null);
       setLink('off');
     };
@@ -102,5 +105,5 @@ export function useRoom({ active, map, hero, name, wanted, town, onMeet, onEnter
 
   const hide = useCallback((key: string) => setHidden((h) => (h.includes(key) ? h.filter((x) => x !== key) : [...h, key])), []);
   const retry = useCallback(() => setTries((n) => n + 1), []);
-  return { now, asked, results, link, room, players, hidden, hide, retry };
+  return { now, asked, results, caught, link, room, players, hidden, hide, retry };
 }

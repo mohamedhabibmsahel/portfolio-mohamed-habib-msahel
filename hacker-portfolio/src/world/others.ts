@@ -1,6 +1,7 @@
 /** The other players on the map: their mascots, moving as they do, and their names. */
 import * as THREE from 'three';
 import { HEROES, SKINS, type HeroId } from './cast';
+import { NEAR } from './hide';
 
 /** What a player is doing, as sent over the network. */
 export const MODE = { ground: 0, air: 1, ride: 2, climb: 3, swim: 4, wings: 5, wave: 6, glide: 7, dance: 8 } as const;
@@ -43,6 +44,9 @@ interface Ghost {
   shown: boolean;
   /** The last reaction, and how long it still floats over them. */
   said: string;
+  /** What they are hiding as, and its number. */
+  prop: THREE.Object3D | null;
+  as: number;
   until: number;
 }
 
@@ -56,6 +60,9 @@ export function createOthers(
   env: () => THREE.Texture | null,
   face: THREE.Material,
   scale: number,
+  /** The things players hide as, null while the file is on its way, and a puff when one is found. */
+  thing: (i: number) => THREE.Object3D | null,
+  found: (at: THREE.Vector3) => void,
 ) {
   const ghosts = new Map<string, Ghost>();
   const early = new Map<string, string>(); // a position can arrive before the name does
@@ -124,6 +131,7 @@ export function createOthers(
     if (!g) return;
     ghosts.delete(key);
     scene.remove(g.group);
+    if (g.prop) scene.remove(g.prop);
     g.label.remove();
   }
 
@@ -206,7 +214,7 @@ export function createOthers(
           const label = document.createElement('bdi');
           label.hidden = true;
           labels?.append(label);
-          g = { hero: p.hero, group: new THREE.Group(), part: {}, snaps: [], pos: new THREE.Vector3(), turn: 0, mode: 0, speed: 0, stride: 0, beat: 0, label, shown: false, said: '', until: 0 };
+          g = { hero: p.hero, group: new THREE.Group(), part: {}, snaps: [], pos: new THREE.Vector3(), turn: 0, mode: 0, speed: 0, stride: 0, beat: 0, label, shown: false, said: '', until: 0, prop: null, as: -1 };
           g.group.scale.setScalar(scale);
           g.group.visible = false;
           scene.add(g.group);
@@ -227,6 +235,13 @@ export function createOthers(
       if (said !== g.said) {
         const face = REACTIONS[Number(said[0])];
         if (face && g.snaps.length) { g.until = 3; g.label.textContent = `${g.label.dataset.name} ${face}`; }
+        const as = said[0] === '9' ? Number(said[1]) : -1;
+        if (as !== g.as) {
+          if (as < 0 && g.shown) found(g.pos);
+          if (g.prop) scene.remove(g.prop);
+          g.prop = null;
+          g.as = as;
+        }
         g.said = said;
       }
       const n = body.split(',').map(Number);
@@ -261,6 +276,15 @@ export function createOthers(
         g.turn = turn;
         g.mode = (u > 0.5 && b ? b : a).mode;
         g.shown = true;
+        if (g.as >= 0) { // nothing may show that this is a person
+          if (!g.prop && (g.prop = thing(g.as))) scene.add(g.prop);
+          g.group.visible = false;
+          g.label.hidden = true;
+          g.stride += dt * g.speed * 1.2;
+          g.prop?.position.copy(g.pos).setY(g.pos.y + (g.speed > 1 ? Math.abs(Math.sin(g.stride)) * 0.12 : 0));
+          if (g.prop) g.prop.rotation.y = g.turn;
+          continue;
+        }
         pose(g, dt, now);
 
         at.y += 3.5;
@@ -279,24 +303,25 @@ export function createOthers(
       out.set(0, 0, 0);
       for (const [key, g] of ghosts) {
         if (!g.shown || g.mode === MODE.ride || Math.abs(g.pos.y - p.y) > 2.4) continue;
+        const apart = g.as >= 0 ? NEAR : APART;
         let dx = p.x - g.pos.x, dz = p.z - g.pos.z, d = Math.hypot(dx, dz);
-        if (d >= APART) continue;
+        if (d >= apart) continue;
         if (d < 0.02) { const r = hash(mine) % 7; dx = Math.cos(r) * 0.02; dz = Math.sin(r) * 0.02; d = 0.02; }
         // Each sees the other a moment late, so two in one spot would step the same way
         // for ever. They turn off to different sides instead.
-        const r = (mine < key ? 0.7 : -0.7) * (1 - d / APART), c = Math.cos(r), s = Math.sin(r);
+        const r = (mine < key ? 0.7 : -0.7) * (1 - d / apart), c = Math.cos(r), s = Math.sin(r);
         [dx, dz] = [dx * c - dz * s, dx * s + dz * c];
-        out.x += (dx / d) * (APART - d);
-        out.z += (dz / d) * (APART - d);
+        out.x += (dx / d) * (apart - d);
+        out.z += (dz / d) * (apart - d);
       }
       return out;
     },
     /** They dim with the town, like everything else. */
     light(v: number) { for (const m of shiny) m.envMapIntensity = v; },
     /** For the little map. */
-    list: () => [...ghosts].filter(([, g]) => g.shown).map(([key, g]) => ({ key, pos: g.pos })),
-    spots: () => [...ghosts.values()].filter((g) => g.shown).map((g) => g.pos),
-    test: () => [...ghosts].map(([key, g]) => ({ key, hero: g.hero, pos: g.pos.toArray(), mode: g.mode, speed: g.speed, parts: Object.keys(g.part).length, label: g.label.textContent, hidden: g.label.hidden })),
+    list: () => [...ghosts].filter(([, g]) => g.shown).map(([key, g]) => ({ key, pos: g.pos, prop: g.as >= 0 })),
+    spots: () => [...ghosts.values()].filter((g) => g.shown && g.as < 0).map((g) => g.pos),
+    test: () => [...ghosts].map(([key, g]) => ({ key, hero: g.hero, pos: g.pos.toArray(), mode: g.mode, speed: g.speed, parts: Object.keys(g.part).length, as: g.as, prop: !!g.prop, label: g.label.textContent, hidden: g.label.hidden })),
     dispose() { dead = true; for (const key of [...ghosts.keys()]) drop(key); },
   };
 }
