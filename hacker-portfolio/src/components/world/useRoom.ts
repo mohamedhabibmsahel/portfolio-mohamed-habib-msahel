@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { LIVE } from '@/data/live';
 import type { HeroId, MapId } from '@/world/cast';
 import type { World as Town } from '@/world/engine';
-import type { Player, Room } from '@/world/net';
+import type { Player, Result, Room, RoomGame } from '@/world/net';
 
 export type Link = 'off' | 'joining' | 'on' | 'full' | 'missing' | 'lost';
 
@@ -19,6 +19,8 @@ export function useRoom({ active, map, hero, name, wanted, town, onMeet, onEnter
   const [link, setLink] = useState<Link>('off');
   const [room, setRoom] = useState<{ id: string; tag: string } | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
+  const [asked, setAsked] = useState<RoomGame | null>(null);
+  const [results, setResults] = useState<Record<string, Result>>({});
   const [hidden, setHidden] = useState<string[]>([]); // players this visitor does not want to see
   const [away, setAway] = useState(false);
   const [tries, setTries] = useState(0);
@@ -57,6 +59,8 @@ export function useRoom({ active, map, hero, name, wanted, town, onMeet, onEnter
           if (known) for (const p of list) if (!p.me && !known.has(p.key)) meet.current(p);
           if (list.some((p) => p.me)) known = new Set(list.map((p) => p.key));
         },
+        onGame: (g) => { if (!gone) setAsked(g); },
+        onResults: (all) => { if (!gone) setResults(all); },
         onMove: (key, at) => { if (!gone) world?.moved(key, at); },
         onClosed: () => {
           if (gone) return;
@@ -85,6 +89,8 @@ export function useRoom({ active, map, hero, name, wanted, town, onMeet, onEnter
       now.current = null;
       world?.players([], '');
       setPlayers([]);
+      setAsked(null);
+      setResults({});
       setRoom(null);
       setLink('off');
     };
@@ -96,5 +102,5 @@ export function useRoom({ active, map, hero, name, wanted, town, onMeet, onEnter
 
   const hide = useCallback((key: string) => setHidden((h) => (h.includes(key) ? h.filter((x) => x !== key) : [...h, key])), []);
   const retry = useCallback(() => setTries((n) => n + 1), []);
-  return { link, room, players, hidden, hide, retry };
+  return { now, asked, results, link, room, players, hidden, hide, retry };
 }

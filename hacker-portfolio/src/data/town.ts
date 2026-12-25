@@ -95,6 +95,28 @@ export const ROOM = {
   },
 } as const;
 
+/** Short games, alone or together. */
+export const PLAY = {
+  en: {
+    all: 'Games and challenges', busy: 'A game is still going on', wait: 'try again in a moment', title: 'Games', challenges: 'Challenges', names: { rush: 'Star rush', race: 'Race', tag: 'Tag' }, best: 'Best', play: 'Play', no: 'Not now', stop: 'Stop', close: 'Close', again: 'Play again',
+    about: { rush: 'Catch as many stars as you can in one minute. Red ones on the roofs count three.', race: 'Everyone runs through the nine hoops at the same time.', tag: 'One player chases. Whoever is caught chases next. Stay free the longest.' },
+    rules: { rush: 'Yellow stars count one, red ones on the roofs three.', race: 'Go through all nine hoops first.', tag: 'Run! The one with the red arrow chases.' },
+    needs: 'You need at least one other player.', invite: 'Invite someone', offer: 'is about to start. Are you in?',
+    stars: (n: number) => `${n} ${n === 1 ? 'star' : 'stars'}`, free: (n: number) => `free for ${n} s`, notDone: 'not finished', running: 'still playing', youWin: 'You win!', youChase: 'You chase. Catch someone!', chases: (who: string) => `${who} chases`,
+    star: 'Star of the day', starFound: 'You found today’s star. A new one hides somewhere else tomorrow.', starHere: 'It hides somewhere on this map today.', starOn: (map: string) => `Today it hides on this map: ${map}.`, gotStar: 'Star of the day', streak: (n: number) => `${n} days in a row`, back: 'come back tomorrow for the next one',
+    moves: 'Dance and react', dance: 'Dance', wave: 'Wave',
+  },
+  fr: {
+    all: 'Jeux et défis', busy: 'Une partie est en cours', wait: 'réessayez dans un instant', title: 'Jeux', challenges: 'Défis', names: { rush: 'Pluie d’étoiles', race: 'Course', tag: 'Chat' }, best: 'Record', play: 'Jouer', no: 'Pas maintenant', stop: 'Arrêter', close: 'Fermer', again: 'Rejouer',
+    about: { rush: 'Attrapez un maximum d’étoiles en une minute. Les rouges, sur les toits, comptent triple.', race: 'Tout le monde passe dans les neuf cerceaux en même temps.', tag: 'Un joueur poursuit les autres. Celui qui est touché devient le chat. Restez libre le plus longtemps.' },
+    rules: { rush: 'Les étoiles jaunes comptent un, les rouges sur les toits trois.', race: 'Passez les neuf cerceaux en premier.', tag: 'Courez ! Le chat porte la flèche rouge.' },
+    needs: 'Il faut au moins un autre joueur.', invite: 'Inviter quelqu’un', offer: 'va commencer. Vous jouez ?',
+    stars: (n: number) => `${n} ${n < 2 ? 'étoile' : 'étoiles'}`, free: (n: number) => `libre ${n} s`, notDone: 'pas terminé', running: 'joue encore', youWin: 'Vous avez gagné !', youChase: 'Vous êtes le chat. Attrapez quelqu’un !', chases: (who: string) => `${who} est le chat`,
+    star: 'L’étoile du jour', starFound: 'Vous avez trouvé l’étoile du jour. Une autre se cachera ailleurs demain.', starHere: 'Elle se cache aujourd’hui sur cette carte.', starOn: (map: string) => `Aujourd’hui, elle se cache sur cette carte : ${map}.`, gotStar: 'L’étoile du jour', streak: (n: number) => `${n} jours de suite`, back: 'revenez demain pour la prochaine',
+    moves: 'Danser et réagir', dance: 'Danser', wave: 'Saluer',
+  },
+} as const;
+
 /** The ten best scores. */
 export const BOARD = {
   en: {

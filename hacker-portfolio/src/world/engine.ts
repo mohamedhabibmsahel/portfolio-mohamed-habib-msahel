@@ -19,18 +19,19 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { createDesk, type Screen } from './desk';
 import { createFace, type Mood } from './face';
 import { HEROES, MAPS, SKINS, type HeroId, type Layout, type MapId } from './cast';
+import { createGames, type Game, type GameHooks } from './games';
 import { createHunt, type HuntHooks } from './hunt';
 import letters from './letters.json';
 import { createLife } from './life';
 import { beamMaterial, bubbleMaterial, cardMaterial, cityMaterial, cutouts, detailMaterial, FX, glowMaterial, haloMaterial, mistMaterial, moteMaterial, propMaterial, seaMaterial, setNight, setScene, shaftMaterial, skyMaterial, U } from './materials';
-import { createOthers, MODE, type Other } from './others';
+import { createOthers, dance, MODE, REACTIONS, type Other } from './others';
 import { createPhysics } from './physics';
 import { CleanPass, RaysPass } from './rays';
 import { sfx } from './sfx';
 
 export type PlaceId = string;
 
-export interface Hooks extends HuntHooks {
+export interface Hooks extends HuntHooks, GameHooks {
   onProgress(fraction: number): void;
   /** The first pictures have been drawn, so there is something to show. */
   onReady(): void;
@@ -82,6 +83,15 @@ export interface World {
   here(): string;
   /** Raise an arm to the others. */
   wave(): void;
+  dance(): void;
+  /** Show one of the REACTIONS over his head. */
+  react(i: number): void;
+  /** Play a game, or stop. */
+  play(game: Game | null): void;
+  /** Tag: who chases now, this player's own key, and who takes part. */
+  chase(key: string | null, mine: string, players: string[]): void;
+  /** Hide today's star here, or nothing. */
+  daily(seed: number | null): void;
   dispose(): void;
 }
 
@@ -583,7 +593,13 @@ export function createWorld(
 
   const others = createOthers(scene, labels, (id) => loader.loadAsync(`${assets}/${HEROES[id].model}`).then((g) => g.scene), () => env, face.material, SCALE);
 
-  const hunt = createHunt(scene, mapId, (at) => { burst(at, '#ffcf5c'); face.feel('happy', 2, time.value); }, hooks);
+  const hunt = createHunt(scene, mapId, (at) => { burst(at, '#ffcf5c'); face.feel('happy', 2, time.value); }, {
+    ...hooks,
+    onFinish: (s) => {
+      if (games.kind() === 'race') { games.done(); hooks.onGameOver('race', Math.round(s * 10)); }
+      hooks.onFinish(s);
+    },
+  });
 
   // ── state ─────────────────────────────────────────────────────────────────
   const home = v3(PLACES[0].land);
@@ -622,6 +638,9 @@ export function createWorld(
   const look = pos.clone();
   let turnBy = 0; // seconds left of turning to show the next roof
   let girth = RING;
+  let dancing = 0;
+  let said = ''; // the last reaction, with a count so that the same one can be sent twice
+  let sayFor = 0;
   let waving = 0; // seconds left of greeting the others
   let mode: number = MODE.ground; // for the others
   let cling = 0; // seconds left of holding on to a wall
@@ -684,6 +703,38 @@ export function createWorld(
     if (!hits(pos.x, pos.y + 0.02, pos.z + pz * k)) pos.z += pz * k;
   }
 
+  /** A flat, free place somewhere on the map: low, or on top of something. */
+  function spot(rnd: () => number, high: boolean) {
+    const w = HALF ? HALF[0] * 0.9 : RADIUS * 0.8, d = HALF ? HALF[1] * 0.9 : RADIUS * 0.8;
+    for (let i = 0; i < 400; i++) {
+      const x = (rnd() * 2 - 1) * w, z = (rnd() * 2 - 1) * d;
+      if (!HALF && (x * x + z * z > w * w || x * x + z * z < 36)) continue;
+      const top = high ? 13 : 1.1, y = floorAt(x, top, z);
+      if (high ? y < 2.6 : y > 1.1) continue;
+      if (hits(x, y + 0.05, z) || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => Math.abs(floorAt(x + a * 0.9, y + 0.1, z + b * 0.9) - y) > 0.05 || hits(x + a * 0.9, y + 0.05, z + b * 0.9))) continue;
+      return new THREE.Vector3(x, y, z);
+    }
+    return v3(PLACES[0].land);
+  }
+  const games = createGames(scene, spot, burst, {
+    ...hooks,
+    onGameOver: (kind, n) => { hunt.run(false); hooks.onGameOver(kind, n); },
+    onDaily: () => { face.feel('happy', 3, time.value); hooks.onDaily(); },
+  });
+  let starting = false; // a race waits for its start
+  const mine = document.createElement('bdi'); // this player's own reactions
+  mine.className = 'is-me';
+  mine.hidden = true;
+  labels?.append(mine);
+  function bubble(dt: number) {
+    sayFor = Math.max(0, sayFor - dt);
+    mine.hidden = !sayFor;
+    if (!sayFor) return;
+    proj.copy(pos).y += 3.5;
+    proj.project(camera);
+    mine.style.transform = `translate(-50%,-100%) translate(${((proj.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - proj.y) / 2 * innerHeight).toFixed(1)}px)`;
+  }
+
   /** Two mascots never stand in each other: whoever is too close is eased aside. */
   function makeWay(dt: number) {
     const by = others.aside(pos, tmp);
@@ -697,8 +748,8 @@ export function createWorld(
     const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) + stick.y;
     const r = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + stick.x;
     const len = Math.hypot(f, r);
-    const k = playing && step_ === null && len > 0.12 ? (Math.min(1, len) / len) * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.45 : 1) : 0;
-    const pace = RUN * (who.power === 'leap' ? 1.15 : 1);
+    const k = playing && step_ === null && !games.frozen() && len > 0.12 ? (Math.min(1, len) / len) * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.45 : 1) : 0;
+    const pace = RUN * (who.power === 'leap' ? 1.15 : 1) * games.pace();
     const wx = (-Math.sin(yaw) * f + Math.cos(yaw) * r) * k * pace;
     const wz = (-Math.cos(yaw) * f - Math.sin(yaw) * r) * k * pace;
     const wings = who.power === 'wings' && !grounded;
@@ -710,7 +761,7 @@ export function createWorld(
     if (k) facing = turnTo(facing, Math.atan2(wx, wz), 13, dt);
 
     coyote = grounded ? 0.12 : coyote - dt;
-    jumpAsk -= dt;
+    jumpAsk = games.frozen() ? 0 : jumpAsk - dt;
     if (jumpAsk > 0 && coyote > 0) {
       vel.y = JUMP * (desk?.spring(pos) ? 1.3 : 1) * (who.power === 'leap' ? 1.5 : 1);
       if (who.power === 'leap') sfx.boing();
@@ -1016,7 +1067,9 @@ export function createWorld(
     }
     throwing = Math.max(0, throwing - dt * 2);
     waving = Math.max(0, waving - dt);
-    mode = wings ? MODE.wings : swing ? MODE.ride : cling > 0 ? MODE.climb : swim ? MODE.swim : gliding ? MODE.glide : !grounded ? MODE.air : waving ? MODE.wave : MODE.ground;
+    if (dancing && (speed > 1.5 || !grounded || swing)) dancing = 0;
+    dancing = Math.max(0, dancing - dt);
+    mode = dancing ? MODE.dance : wings ? MODE.wings : swing ? MODE.ride : cling > 0 ? MODE.climb : swim ? MODE.swim : gliding ? MODE.glide : !grounded ? MODE.air : waving ? MODE.wave : MODE.ground;
 
     squash = damp(squash, 0, 9, dt);
     hero.scale.set(SCALE * (1 + squash * 0.18), SCALE * (1 - squash * 0.26), SCALE * (1 + squash * 0.18));
@@ -1035,7 +1088,8 @@ export function createWorld(
       tmp.set(0, 1.25, 0).applyEuler(hero.rotation);
       hero.position.sub(tmp).y += 1.25;
     }
-    if (part.Body) part.Body.rotation.x = damp(part.Body.rotation.x, wings ? Math.min(0.8, 0.25 + speed * 0.035 + (swing ? 0.4 : 0)) : swing ? 0.55 : swim ? Math.min(0.75, speed * 0.075) : gliding ? 0.5 : run * 0.17, 10, dt);
+    if (dancing) dance((n, x, y, z) => set(n, x, y, z, k), hero, part, pos, facing, now);
+    else if (part.Body) part.Body.rotation.x = damp(part.Body.rotation.x, wings ? Math.min(0.8, 0.25 + speed * 0.035 + (swing ? 0.4 : 0)) : swing ? 0.55 : swim ? Math.min(0.75, speed * 0.075) : gliding ? 0.5 : run * 0.17, 10, dt);
 
     const push = swing ? 1.25 : gliding ? 1.0 : Math.min(0.85, speed * 0.06 + Math.max(0, -vel.y) * 0.04);
     for (const { rest, pos: p } of cape) {
@@ -1271,6 +1325,9 @@ export function createWorld(
       while (bank >= STEP) { step(STEP); bank -= STEP; }
     }
     others.update(dt, now, camera);
+    games.update(dt, now, pos, playing && step_ === null, others.list());
+    if (starting && games.kind() === 'race' && !games.frozen()) { starting = false; hunt.run(true, true); }
+    bubble(dt);
     if (playing && !swing) makeWay(dt);
     desk?.update(dt, now, pos, grounded && !swing);
     airTime = grounded ? 0 : airTime + dt;
@@ -1284,7 +1341,7 @@ export function createWorld(
     if (playing && on && (on.id !== place || pinned)) { place = on.id; pinned = null; desk?.show(on.id === 'home' ? null : on.id); if (!visited.has(on.id)) face.feel('happy', 2.2, now); visited.add(on.id); hooks.onPlace(place); if (on.id !== 'home') sfx.arrive(); }
     if (playing && !on && grounded && place && !(pinned && desk?.busy(pos))) { place = pinned = null; desk?.show(null); hooks.onPlace(null); }
 
-    target = playing && !swing && step_ === null ? aim() : null;
+    target = playing && !swing && step_ === null && !games.frozen() ? aim() : null;
     if (target) {
       proj.fromArray(target.ring);
       halo.visible = true;
@@ -1396,6 +1453,10 @@ export function createWorld(
     g.clearRect(0, 0, MAP, MAP);
     g.drawImage((mapBase ??= drawBase()), 0, 0);
     const marks = hunt.marks();
+    for (const s of games.marks()) {
+      g.fillStyle = s.high ? '#ff5a4d' : '#e09a12';
+      g.beginPath(); g.arc(mx(s.at.x), mx(s.at.z), 6, 0, 7); g.fill();
+    }
     for (const [at, color] of [[marks.hoop, '#e0912a'], [marks.bug && marks.bug.toArray(), '#e23a2c']] as const) {
       if (!at) continue;
       g.strokeStyle = color; g.lineWidth = 6;
@@ -1562,8 +1623,32 @@ export function createWorld(
     },
     players: (list, me) => others.roster(list, me),
     moved: (key, at) => others.moved(key, at),
-    here: () => [pos.x * 10, pos.y * 10, pos.z * 10, Math.atan2(Math.sin(facing), Math.cos(facing)) * 10, mode].map(Math.round).join(','),
+    here: () => `${[pos.x * 10, pos.y * 10, pos.z * 10, Math.atan2(Math.sin(facing), Math.cos(facing)) * 10, mode].map(Math.round).join(',')}${said && `;${said}`}`,
     wave() { if (playing) { waving = 2.4; face.feel('happy', 2.4, time.value); } },
+    dance() { if (playing && !swing) { dancing = 12; vel.set(0, vel.y, 0); face.feel('happy', 12, time.value); } },
+    react(i) {
+      if (!playing || !REACTIONS[i]) return;
+      said = `${i}${(Number(said[1] ?? 0) + 1) % 10}`;
+      sayFor = 3;
+      mine.textContent = REACTIONS[i];
+      if (i === 4) burst(tmp.copy(pos).setY(pos.y + 3), '#ffcf5c');
+      sfx.right();
+    },
+    play(game) {
+      hunt.run(false);
+      games.play(game);
+      starting = game?.kind === 'race';
+      if (!game) return;
+      api.start();
+      dancing = 0;
+      if (!starting) return;
+      swing = null;
+      const at = v3(PLACES.find((p) => p.id === 'home')!.land);
+      pos.copy(at).y += 0.4;
+      vel.set(0, 0, 0);
+    },
+    chase: (key, me, keys) => games.chase(key, me, keys),
+    daily: (seed) => games.hideDaily(seed),
     restore(skillsHad, bugsHad) {
       for (const i of skillsHad) if (tokens[i]) { tokens[i].got = 1; tokens[i].o.visible = false; }
       hunt.restore(bugsHad);
@@ -1611,7 +1696,7 @@ export function createWorld(
   if (location.hash === '#test') (window as unknown as { __town?: unknown }).__town = {
     pause: () => cancelAnimationFrame(raf),
     run: (s: number, picture = true) => { for (let i = 0; i < s * 60; i++) update(1 / 60); if (picture) draw(); },
-    state: () => ({ pos: pos.toArray(), grounded, place, target: target?.id, swinging: !!swing, yaw, desk: desk?.test(), hunt: hunt.test(), others: others.test() }),
+    state: () => ({ pos: pos.toArray(), grounded, place, target: target?.id, swinging: !!swing, yaw, desk: desk?.test(), hunt: hunt.test(), others: others.test(), games: games.test() }),
     feel: (m: Mood) => { facing = 0.35; face.feel(m, 3, time.value); near = 4; dist = 5; },
     put: (x: number, y: number, z: number) => { pos.set(x, y, z); vel.set(0, 0, 0); grounded = false; },
     view: (y: number, p: number) => { yaw = y; pitch = p; lastLook = time.value; },

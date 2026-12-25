@@ -3,9 +3,26 @@ import * as THREE from 'three';
 import { HEROES, SKINS, type HeroId } from './cast';
 
 /** What a player is doing, as sent over the network. */
-export const MODE = { ground: 0, air: 1, ride: 2, climb: 3, swim: 4, wings: 5, wave: 6, glide: 7 } as const;
+export const MODE = { ground: 0, air: 1, ride: 2, climb: 3, swim: 4, wings: 5, wave: 6, glide: 7, dance: 8 } as const;
 
 export interface Other { key: string; name: string; hero: HeroId }
+
+/** What a player can say without words. */
+export const REACTIONS = ['😂', '❤️', '👏', '😮', '🎉'];
+
+/** Hips, arms and a turn, the same for everybody so that a group dances in step. */
+export function dance(set: (n: string, x: number, y: number, z: number) => void, o: THREE.Object3D, part: Record<string, THREE.Object3D | undefined>, pos: THREE.Vector3, turn: number, now: number) {
+  const b = now * Math.PI * 2, s = Math.sin(b), c = Math.sin(b * 2), up = Math.floor(now / 2) % 2;
+  set('ArmL', up ? 0 : -1.2 + s * 0.6, 0, up ? 2 + c * 0.3 : 0.7);
+  set('ArmR', up ? 0 : -1.2 - s * 0.6, 0, up ? -2 + c * 0.3 : -0.7);
+  set('LegL', Math.max(0, s) * -0.7, 0, 0.08);
+  set('LegR', Math.max(0, -s) * -0.7, 0, -0.08);
+  set('Head', 0, s * 0.3, s * 0.16);
+  if (part.Body) part.Body.rotation.x = 0;
+  o.position.copy(pos);
+  o.position.y += Math.abs(c) * 0.16;
+  o.rotation.set(0, turn + (up ? now * Math.PI : s * 0.3), s * 0.07, 'YXZ');
+}
 
 const LATE = 0.26; // seconds they are shown behind, so that there is always a next position
 const APART = 1.7; // between two mascots, so that rings and wings stay clear
@@ -24,6 +41,9 @@ interface Ghost {
   beat: number;
   label: HTMLElement;
   shown: boolean;
+  /** The last reaction, and how long it still floats over them. */
+  said: string;
+  until: number;
 }
 
 const angle = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -118,6 +138,7 @@ export function createOthers(
   function pose(g: Ghost, dt: number, now: number) {
     const k = 1 - Math.exp(-14 * dt);
     const ground = g.mode === MODE.ground || g.mode === MODE.wave;
+    if (g.mode === MODE.dance) { dance((n, x, y, z) => set(g, n, x, y, z, k), g.group, g.part, g.pos, g.turn, now); return; }
     const run = ground ? Math.min(1, g.speed / 9.5) : 0;
     g.stride += dt * (4 + g.speed * 1.25);
     const s = Math.sin(g.stride);
@@ -185,7 +206,7 @@ export function createOthers(
           const label = document.createElement('bdi');
           label.hidden = true;
           labels?.append(label);
-          g = { hero: p.hero, group: new THREE.Group(), part: {}, snaps: [], pos: new THREE.Vector3(), turn: 0, mode: 0, speed: 0, stride: 0, beat: 0, label, shown: false };
+          g = { hero: p.hero, group: new THREE.Group(), part: {}, snaps: [], pos: new THREE.Vector3(), turn: 0, mode: 0, speed: 0, stride: 0, beat: 0, label, shown: false, said: '', until: 0 };
           g.group.scale.setScalar(scale);
           g.group.visible = false;
           scene.add(g.group);
@@ -194,14 +215,21 @@ export function createOthers(
           const first = early.get(p.key);
           if (first) this.moved(p.key, first);
         } else if (g.hero !== p.hero) dress(p.key, g, p.hero).catch(console.warn);
-        g.label.textContent = p.name;
+        if (!g.until) g.label.textContent = p.name;
+        g.label.dataset.name = p.name;
       }
       early.clear();
     },
     moved(key: string, what: string) {
       const g = ghosts.get(key);
       if (!g) { early.set(key, what); return; }
-      const n = what.split(',').map(Number);
+      const [body, said = ''] = what.split(';');
+      if (said !== g.said) {
+        const face = REACTIONS[Number(said[0])];
+        if (face && g.snaps.length) { g.until = 3; g.label.textContent = `${g.label.dataset.name} ${face}`; }
+        g.said = said;
+      }
+      const n = body.split(',').map(Number);
       if (n.length !== 5 || !n.every(Number.isFinite) || Math.max(Math.abs(n[0]), Math.abs(n[1]), Math.abs(n[2])) > 3000) return;
       const snap: Snap = { t: clock, p: new THREE.Vector3(n[0] / 10, n[1] / 10, n[2] / 10), turn: n[3] / 10, mode: n[4] };
       const last = g.snaps.at(-1);
@@ -216,6 +244,7 @@ export function createOthers(
     update(dt: number, now: number, camera: THREE.PerspectiveCamera) {
       clock += dt;
       for (const g of ghosts.values()) {
+        if (g.until && (g.until = Math.max(0, g.until - dt)) === 0) g.label.textContent = g.label.dataset.name ?? '';
         const s = g.snaps;
         const t = clock - LATE;
         while (s.length > 1 && s[1].t <= t) s.shift();
@@ -265,6 +294,7 @@ export function createOthers(
     /** They dim with the town, like everything else. */
     light(v: number) { for (const m of shiny) m.envMapIntensity = v; },
     /** For the little map. */
+    list: () => [...ghosts].filter(([, g]) => g.shown).map(([key, g]) => ({ key, pos: g.pos })),
     spots: () => [...ghosts.values()].filter((g) => g.shown).map((g) => g.pos),
     test: () => [...ghosts].map(([key, g]) => ({ key, hero: g.hero, pos: g.pos.toArray(), mode: g.mode, speed: g.speed, parts: Object.keys(g.part).length, label: g.label.textContent, hidden: g.label.hidden })),
     dispose() { dead = true; for (const key of [...ghosts.keys()]) drop(key); },

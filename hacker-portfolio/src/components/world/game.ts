@@ -11,6 +11,18 @@ export interface Save {
   quiz: Record<string, number>;
   /** Best time on the course, in seconds. */
   run: number | null;
+  /** Most stars caught in a star rush. */
+  rush?: number;
+}
+
+/** The star of the day: the same for everybody, on another map from day to day. */
+export const today = () => Math.floor(Date.now() / 86_400_000);
+export const starMap = (day: number) => (['town', 'moon', 'desk', 'reef'] as const)[day % 4];
+export function star(): { day: number; streak: number } {
+  try { return { day: 0, streak: 0, ...JSON.parse(localStorage.getItem('habibStar') ?? '{}') }; } catch { return { day: 0, streak: 0 }; }
+}
+export function keepStar(s: { day: number; streak: number }) {
+  try { localStorage.setItem('habibStar', JSON.stringify(s)); } catch { /* storage blocked */ }
 }
 
 export const EMPTY: Save = { skills: [], bugs: [], quiz: {}, run: null };

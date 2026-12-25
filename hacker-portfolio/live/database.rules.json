@@ -18,7 +18,37 @@
         ".read": "auth != null",
         "$key": {
           ".write": "auth != null && $key.beginsWith(auth.uid + '-') && $key.length === auth.uid.length + 2 && (!newData.exists() || $room.matches(/^(town|moon|desk|reef)-[1-9]$/) || ($room.matches(/^[2-9A-Z]{6}_(town|moon|desk|reef)$/) && root.child('private').child($room.replace('_town', '').replace('_moon', '').replace('_desk', '').replace('_reef', '')).exists()))",
-          ".validate": "newData.isString() && newData.val().length <= 28 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,-?[0-9]+,-?[0-9]+,[0-9]$/)"
+          ".validate": "newData.isString() && newData.val().length <= 31 && newData.val().matches(/^-?[0-9]+,-?[0-9]+,-?[0-9]+,-?[0-9]+,[0-9](;[0-4][0-9])?$/)"
+        }
+      }
+    },
+    "games": {
+      "$room": {
+        ".read": "auth != null",
+        ".write": "auth != null && ($room.matches(/^(town|moon|desk|reef)-[1-9]$/) || ($room.matches(/^[2-9A-Z]{6}_(town|moon|desk|reef)$/) && root.child('private').child($room.replace('_town', '').replace('_moon', '').replace('_desk', '').replace('_reef', '')).exists())) && newData.child('by').val().beginsWith(auth.uid + '-') && root.child('rooms').child($room).child(newData.child('by').val()).exists() && (!data.exists() || data.child('end').val() < now || data.child('by').val().beginsWith(auth.uid + '-') || !root.child('rooms').child($room).child(data.child('by').val()).exists() || (root.child('results').child($room).child(data.child('by').val()).child('done').val() === true && root.child('results').child($room).child(data.child('by').val()).child('seed').val() === data.child('seed').val()))",
+        ".validate": "newData.hasChildren(['kind', 'seed', 'by', 'go', 'end', 'it'])",
+        "kind": { ".validate": "newData.isString() && newData.val().matches(/^(rush|race|tag)$/)" },
+        "seed": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1000000001" },
+        "by": { ".validate": "newData.isString()" },
+        "go": { ".validate": "newData.isNumber() && newData.val() <= now + 15000" },
+        "end": { ".validate": "newData.isNumber() && newData.val() <= now + 170000" },
+        "it": {
+          ".write": "auth != null && newData.exists() && data.exists() && root.child('rooms').child($room).child(newData.val()).exists() && (data.val().beginsWith(auth.uid + '-') || !root.child('rooms').child($room).child(data.val()).exists() || (root.child('results').child($room).child(data.val()).child('done').val() === true && root.child('results').child($room).child(data.val()).child('seed').val() === data.parent().child('seed').val()))",
+          ".validate": "newData.isString() && root.child('rooms').child($room).child(newData.val()).exists()"
+        },
+        "$other": { ".validate": false }
+      }
+    },
+    "results": {
+      "$room": {
+        ".read": "auth != null",
+        "$key": {
+          ".write": "auth != null && $key.beginsWith(auth.uid + '-') && $key.length === auth.uid.length + 2 && (!newData.exists() || root.child('rooms').child($room).child($key).exists())",
+          ".validate": "newData.hasChildren(['seed', 'n', 'done'])",
+          "seed": { ".validate": "newData.isNumber()" },
+          "n": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9999" },
+          "done": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
         }
       }
     },

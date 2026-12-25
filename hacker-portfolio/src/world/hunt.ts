@@ -111,8 +111,8 @@ export function createHunt(scene: THREE.Scene, map: MapId, puff: (at: THREE.Vect
   return {
     /** What was already found on an earlier visit. */
     restore(found: number[]) { for (const i of found) if (bugs[i]) { bugs[i].got = 1; bugs[i].o.visible = false; } },
-    /** Begins the course, or ends it. The clock waits for the first step. */
-    run(on: boolean) { leg = on ? 0 : -1; clock = 0; from = null; lay(); if (on) hooks.onHoop(0, course.length); },
+    /** Begins the course, or ends it. The clock waits for the first step, or runs at once in a race. */
+    run(on: boolean, now = false) { leg = on ? 0 : -1; clock = now ? 1e-6 : 0; from = null; lay(); if (on) hooks.onHoop(0, course.length); },
     running: () => leg >= 0,
     /** Where to look: the hoop he is running to. */
     goal: () => (leg >= 0 && leg < course.length ? course[leg] : null),

@@ -10,9 +10,14 @@ import {
 } from 'firebase/database';
 import { EMULATED, LIVE } from '@/data/live';
 import { HEROES, type HeroId, type MapId } from './cast';
+import { LASTS, type Game, type Kind } from './games';
 import { cleanName, readCode, tagOf } from './names';
 
 export interface Player { key: string; tag: string; name: string; hero: HeroId; me: boolean }
+
+/** A game in a room: who started it, and in tag who chases. */
+export interface RoomGame extends Game { by: string; it: string | null }
+export interface Result { seed: number; n: number; done: boolean }
 
 export interface Room {
   id: string;
@@ -21,12 +26,19 @@ export interface Room {
   /** Tell the others where this player is now. */
   send(at: string): void;
   change(what: { name?: string; hero?: HeroId }): void;
+  /** Begin a game for everybody who wants to join, after `wait` milliseconds. */
+  start(kind: Kind, seed: number, wait: number): Promise<void>;
+  /** Tag: somebody else chases from now on. */
+  pass(key: string): void;
+  report(seed: number, n: number, done: boolean): void;
   leave(): void;
 }
 
 export interface RoomHooks {
   onPlayers(list: Player[]): void;
   onMove(key: string, at: string): void;
+  onGame(game: RoomGame | null): void;
+  onResults(all: Record<string, Result>): void;
   onLink(up: boolean): void;
   /** The private room was closed by whoever made it. */
   onClosed(): void;
@@ -94,6 +106,8 @@ export async function join(map: MapId, wanted: string | null, me: { name: string
     if (!room) { release(); return 'full'; }
 
     const who = ref(db, `rooms/${room}/${key}`), where = ref(db, `moves/${room}/${key}`);
+    const game = ref(db, `games/${room}`), result = ref(db, `results/${room}/${key}`);
+    let ahead = 0; // of this device's clock, in milliseconds
     const now = { ...me };
     let last = '', gone = false;
     const quiet = (p: Promise<unknown>) => { p.catch((e) => console.warn('town room:', e)); };
@@ -105,6 +119,7 @@ export async function join(map: MapId, wanted: string | null, me: { name: string
         // again after every lost connection, because the server has cleared us away
         quiet(onDisconnect(who).remove());
         quiet(onDisconnect(where).remove());
+        quiet(onDisconnect(result).remove());
         quiet(set(who, { ...now, at: serverTimestamp() }));
         if (last) quiet(set(where, last));
       }),
@@ -119,6 +134,15 @@ export async function join(map: MapId, wanted: string | null, me: { name: string
           })));
       }),
     ];
+    offs.push(
+      onValue(ref(db, '.info/serverTimeOffset'), (s) => { ahead = Number(s.val()) || 0; }),
+      onValue(game, (s) => {
+        const g = s.val() as (RoomGame & { it: string }) | null;
+        const ok = g && g.kind in LASTS && g.end - ahead > Date.now();
+        if (!gone) hooks.onGame(ok ? { ...g, go: g.go - ahead, end: g.end - ahead } : null);
+      }),
+      onValue(ref(db, `results/${room}`), (s) => { if (!gone) hooks.onResults(s.val() ?? {}); }),
+    );
     if (code) offs.push(onValue(ref(db, `private/${code}`), (s) => { if (!s.exists() && !gone) hooks.onClosed(); }));
     const heard = (s: { key: string | null; val(): unknown }) => { if (s.key && s.key !== key) hooks.onMove(s.key, String(s.val())); };
     offs.push(onChildAdded(ref(db, `moves/${room}`), heard), onChildChanged(ref(db, `moves/${room}`), heard));
@@ -135,11 +159,17 @@ export async function join(map: MapId, wanted: string | null, me: { name: string
         Object.assign(now, what);
         if (!gone) quiet(update(who, what));
       },
+      start(kind, seed, wait) {
+        const go = Date.now() + ahead + wait;
+        return set(game, { kind, seed, by: key, go, end: go + LASTS[kind] * 1000, it: key });
+      },
+      pass(to) { if (!gone) quiet(set(ref(db, `games/${room}/it`), to)); },
+      report(seed, n, done) { if (!gone) quiet(set(result, { seed, n, done })); },
       leave() {
         if (gone) return;
         gone = true;
         offs.forEach((f) => f());
-        Promise.all([remove(where), remove(who)]).catch(() => {}).finally(release);
+        Promise.all([remove(where), remove(result), remove(who)]).catch(() => {}).finally(release);
       },
     };
   } catch (e) {

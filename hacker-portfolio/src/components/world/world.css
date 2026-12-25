@@ -166,8 +166,32 @@ dialog.town-choose { width: min(620px, calc(100vw - 24px)); }
 .town .town-pads button:active { transform: scale(.94); }
 .town .town-pads .town-hook:disabled { background: #8d7f8d; }
 
-.town-pads > div:last-child { position: relative; }
-.town .town-pads .town-hello { position: absolute; right: 0; bottom: 94px; width: auto; height: 44px; padding: 0 16px; border-radius: 12px; }
+.town-part { margin: 18px 0 0 !important; font-size: 21px !important; }
+.town-offer { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); z-index: 1; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 10px 10px 18px; border-radius: 16px; background: #16305e; color: #fff3d6; }
+.town-offer p { margin: 0 8px 0 0; line-height: 1.25; }
+.town-offer b { color: #ffd58a; font-weight: 600; }
+.town .town-offer button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 11px; background: rgba(255, 243, 214, .16); }
+.town .town-offer button.main { background: var(--red); color: #fff; }
+.town-count { position: absolute; inset: 15% 16px auto; text-align: center; color: #fff; pointer-events: none; text-shadow: 0 2px 14px rgba(29, 20, 50, .85); }
+.town-count p { margin: 0 auto; max-width: 30ch; font-size: 21px; font-weight: 600; }
+.town-count b { display: block; font-size: 120px; line-height: 1.05; font-weight: 600; color: #ffd58a; animation: town-in .3s cubic-bezier(.2, .9, .3, 1.4); }
+.town-run.is-it { background: #a81f1a; }
+.town-live { position: absolute; right: 20px; top: 76px; list-style: none; margin: 0; padding: 8px 14px; border-radius: 14px; background: rgba(22, 48, 94, .9); color: #fff; font-size: 15px; }
+.town-live li { display: flex; justify-content: space-between; gap: 18px; line-height: 1.7; }
+.town-live b, .town-over b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.town-live .is-me { color: #ffd58a; }
+.town-over { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; width: min(380px, calc(100vw - 32px)); padding: 22px 24px; border-radius: 20px; background: var(--paper); }
+.town-over h2 { font-size: 27px; line-height: 1.15; margin: 0 0 10px; }
+.town-over ol { list-style: none; margin: 0 0 18px; padding: 0; }
+.town-over li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 12px; border-radius: 10px; }
+.town-over li.is-me { background: #ffd58a; }
+.town-big { margin: 0 0 18px; font-size: 40px; line-height: 1.1; font-weight: 600; }
+.town-names .is-me { background: none; font-size: 40px; }
+.town-moves { position: absolute; right: 184px; bottom: 20px; }
+.town-moves > div { position: absolute; right: 0; bottom: 56px; display: flex; gap: 4px; padding: 6px; border-radius: 16px; background: var(--paper); }
+.town .town-moves button { width: 44px; height: 44px; border-radius: 12px; font-size: 24px; line-height: 1; background: none; }
+.town .town-moves > button { width: 48px; height: 48px; background: var(--paper); font-size: 26px; }
+.town .town-moves button:hover { background: #fff; }
 .town-private { margin: 0 0 20px; padding: 16px 18px; border-radius: 16px; background: #f1e7d5; }
 .town-private h3 { margin: 0 0 4px; font-size: 19px; }
 .town-private output { display: block; margin: 0 0 14px; font-size: 38px; line-height: 1.1; font-weight: 600; letter-spacing: .12em; color: var(--ink); user-select: all; -webkit-user-select: all; }
@@ -219,9 +243,14 @@ dialog.town-choose { width: min(620px, calc(100vw - 24px)); }
   .town-card h2 { font-size: 21px; padding-inline-end: 90px; }
   .town-run { left: 16px; bottom: auto; top: 72px; }
   .town-toast { top: 146px; }
+  .town-moves { right: 20px; bottom: calc(118px + env(safe-area-inset-bottom)); }
+  .town .town-moves button { width: 42px; }
+  .town-live { top: 72px; right: 14px; }
+  .town-offer { flex-wrap: wrap; justify-content: center; padding: 12px; }
   .town .town-fold { position: absolute; top: 8px; right: 10px; min-height: 44px; padding: 0 10px; background: none; color: var(--red); font-size: 14px; }
 }
 @media (pointer: coarse), (max-width: 760px) { .town > .town-map { display: none; } }
+@media (pointer: fine) and (max-width: 760px) { .town-moves { right: 20px; } }
 @media (max-width: 1140px) { .town-bar button.town-wide { display: none; } }
 @media (max-width: 760px) {
   .town-craft { left: 14px; right: 14px; bottom: 14px; width: auto; padding: 16px 18px; }

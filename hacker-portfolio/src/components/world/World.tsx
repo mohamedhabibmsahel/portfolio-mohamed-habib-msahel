@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EMAIL, HOME, type HomeLang } from '@/data/home';
 import { LIVE } from '@/data/live';
-import { CHOICES, CRAFT, icons, ROOM, SKILLS, stops, UI } from '@/data/town';
+import { CHOICES, CRAFT, icons, PLAY, ROOM, SKILLS, stops, UI } from '@/data/town';
 import { HEROES, MAPS, type HeroId, type MapId } from '@/world/cast';
 import { BUGS, medals } from '@/world/hunt';
 import type { Screen } from '@/world/desk';
@@ -10,10 +10,12 @@ import type { World as Town } from '@/world/engine';
 import { cleanName, NAME_MAX, readCode } from '@/world/names';
 import { sfx } from '@/world/sfx';
 import { track } from '@/lib/visits';
-import { clock, complete, EMPTY, keep, load, medal, MOST, POINTS, rank, score, STOPS, type Save } from './game';
+import { clock, complete, EMPTY, keep, keepStar, load, medal, MOST, POINTS, rank, score, star, starMap, STOPS, today, type Save } from './game';
 import Board from './Board';
 import Party from './Party';
+import { Moves, PlayHud, PlayList } from './Play';
 import Quiz from './Quiz';
+import { usePlay } from './usePlay';
 import { useRoom } from './useRoom';
 import '@fontsource-variable/fredoka/index.css';
 import './world.css';
@@ -105,6 +107,11 @@ export default function World({ base, files = base }: { base: string; files?: st
     clearTimeout(after.current);
     after.current = setTimeout(() => { setWon(what); setMenu(false); setChoosing(false); setGame(true); if (what !== 'run') sfx.finale(); }, wait);
   }, []);
+  const plays = useRef<ReturnType<typeof usePlay> | null>(null); // for what the game calls
+  const racing = useRef(false);
+  const [daily, setDaily] = useState({ day: 0, streak: 0 });
+  const langNow = useRef<HomeLang>('en');
+  useEffect(() => { langNow.current = lang; }, [lang]);
   const wordsNow = useRef<(typeof UI)[HomeLang]>(t); // for what the game calls long after it was made
   useEffect(() => { wordsNow.current = t; }, [t]);
 
@@ -116,6 +123,7 @@ export default function World({ base, files = base }: { base: string; files?: st
     setTouch(matchMedia('(pointer: coarse)').matches);
     latest.current = load();
     setSaves(latest.current);
+    setDaily(star());
     try { setPlayer(cleanName(localStorage.getItem('habibName') ?? '')); } catch { /* storage blocked */ }
     const asked = new URLSearchParams(location.search);
     const code = asked.get('room') ?? '', open = code.match(/^(town|moon|desk|reef)-[1-9]$/), on = open?.[1] ?? asked.get('map') ?? '';
@@ -143,6 +151,7 @@ export default function World({ base, files = base }: { base: string; files?: st
             setReady(true);
             const had = latest.current[map] ?? EMPTY;
             town.current?.restore(had.skills, had.bugs);
+            if (starMap(today()) === map && star().day !== today()) town.current?.daily(today() * 7919);
             if (!resume.current) return;
             resume.current = false;
             sfx.unlock();
@@ -178,10 +187,21 @@ export default function World({ base, files = base }: { base: string; files?: st
             change(map, (o) => ({ ...o, run: o.run === null ? s : Math.min(o.run, s) }));
             setHoops(null);
             setRan(s);
-            celebrate('run', 500);
+            if (!racing.current) celebrate('run', 500); // a race shows its own result
             once('challenge-done-run');
           },
           onMess: setMessy,
+          onGame: (phase, seconds, n) => plays.current?.onGame(phase, seconds, n),
+          onGameOver: (kind, n) => { racing.current = kind === 'race'; plays.current?.onGameOver(kind, n); },
+          onTagged: (key) => plays.current?.onTagged(key),
+          onDaily: () => {
+            const day = today(), had = star();
+            const s = { day, streak: had.day === day - 1 ? had.streak + 1 : 1 };
+            keepStar(s);
+            setDaily(s);
+            once('daily-star');
+            say(PLAY[langNow.current].gotStar, PLAY[langNow.current].back);
+          },
           onTarget: (at) => {
             // Runs every frame, so the label is moved directly.
             if ((at?.id ?? null) !== current) { current = at?.id ?? null; setTarget(current); }
@@ -223,13 +243,25 @@ export default function World({ base, files = base }: { base: string; files?: st
   }, [game, playing]);
 
   const r = ROOM[lang];
-  const { link, room, players, hidden, hide, retry } = useRoom({
+  const { now: roomNow, asked, results, link, room, players, hidden, hide, retry } = useRoom({
     active: playing && ready, map, hero, name: cleanName(player) || r.guest, wanted: friend, town,
     onMeet: (p) => { if (p.name) say(p.name, r.came); },
     onEnter: (tag) => say(`${cleanName(player) || r.guest} #${tag}`, r.yours),
   });
   const code = friend && readCode(friend); // of the private room, when that is where we are
   const met = players.length > 1;
+  const play = usePlay({
+    town, room: roomNow, asked, results, players,
+    onAlone: useCallback((kind, n) => { if (kind === 'rush') change(map, (s) => ({ ...s, rush: Math.max(s.rush ?? 0, n) })); }, [change, map]),
+  });
+  useEffect(() => { plays.current = play; }, [play]);
+  const begin = (kind: Parameters<typeof play.start>[0]) => {
+    clearTimeout(after.current);
+    setGame(false); setParty(false); setMenu(false); setRan(null); setHoops(null);
+    racing.current = kind === 'race';
+    start();
+    play.start(kind).then((ok) => { if (!ok) say(PLAY[lang].busy, PLAY[lang].wait); });
+  };
   useEffect(() => { if (met) once('met-player'); }, [met, once]);
   /** Keeps a name, or says that it can't be used. */
   const rename = (raw: string) => {
@@ -276,6 +308,8 @@ export default function World({ base, files = base }: { base: string; files?: st
   const run = (on: boolean) => {
     clearTimeout(after.current);
     setGame(false); setRan(null); setHoops(null);
+    racing.current = false;
+    if (play.game) play.stop();
     if (on) { start(); once('challenge-start-run'); }
     town.current?.run(on);
   };
@@ -474,7 +508,7 @@ export default function World({ base, files = base }: { base: string; files?: st
           </button>
 
           <canvas ref={(c) => town.current?.map(c)} className="town-map" aria-hidden="true" />
-          <p className="town-toast" role="status" key={toast?.n}>
+          <p className="town-toast" hidden={play.hud?.phase === 'wait'} role="status" key={toast?.n}>
             {toast && <><b>{toast.title}</b> {toast.text}</>}
           </p>
 
@@ -484,8 +518,10 @@ export default function World({ base, files = base }: { base: string; files?: st
               <button onClick={() => run(false)}>{t.stop}</button>
             </div>
           )}
+          <PlayHud g={play} lang={lang} racing={!!hoops} onHow={begin} />
+          <Moves lang={lang} onWave={() => town.current?.wave()} onDance={() => town.current?.dance()} onReact={(i) => town.current?.react(i)} />
 
-          <section className="town-card" aria-live="polite" hidden={!place || !!hoops}>
+          <section className="town-card" aria-live="polite" hidden={!place || !!hoops || !!play.game}>
             {place === 'home' && (
               <>
                 <p>{seen.length >= list.length ? t.done : map === 'desk' ? t.deskWelcome : t.welcome}</p>
@@ -520,7 +556,6 @@ export default function World({ base, files = base }: { base: string; files?: st
             <div className="town-pads">
               <Stick label={t.move} onMove={(x, y) => town.current?.steer(x, y)} />
               <div>
-                {met && <button className="town-hello" onClick={() => town.current?.wave()}>{r.wave}</button>}
                 <button className="town-hook" disabled={!target} onPointerDown={() => town.current?.hook()}>{me.go}</button>
                 <button onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); town.current?.jump(true); }}
                   onPointerUp={() => town.current?.jump(false)} onPointerCancel={() => town.current?.jump(false)}>{t.jump}</button>
@@ -558,7 +593,7 @@ export default function World({ base, files = base }: { base: string; files?: st
 
       <dialog ref={gameBox} className="town-menu town-game" onClose={() => setGame(false)} onClick={(e) => { if (e.target === e.currentTarget) setGame(false); }}>
         <div>
-          <h2>{!won ? t.game : won !== 'run' ? t.won[won] : ran !== null && `${t.finished} ${clock(ran)}, ${t[medal(map, ran)!].toLowerCase()}`}</h2>
+          <h2>{!won ? PLAY[lang].all : won !== 'run' ? t.won[won] : ran !== null && `${t.finished} ${clock(ran)}, ${t[medal(map, ran)!].toLowerCase()}`}</h2>
           <div className="town-total">
             <p><b>{points}</b> {t.of} {MOST} {t.points}{won && ` ${t.onMap}`}</p>
             <p>{title}</p>
@@ -582,6 +617,8 @@ export default function World({ base, files = base }: { base: string; files?: st
               <div className="town-links"><button className="plain" onClick={() => setGame(false)}>{t.playOn}</button></div>
             </>
           ) : <>
+          <PlayList lang={lang} best={save.rush ?? 0} together={met} onStart={begin} onPlayers={LIVE ? () => { setGame(false); setParty(true); } : null}
+            daily={{ where: CHOICES[lang].maps[starMap(today())].name, found: daily.day === today(), here: starMap(today()) === map, streak: daily.day >= today() - 1 ? daily.streak : 0 }} />
           <ul className="town-tasks">
             <li>
               <h3>{t.quizName}</h3><b>{Object.values(save.quiz).filter(Boolean).length}/{STOPS.length}</b>
